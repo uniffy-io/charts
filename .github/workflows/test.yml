@@ -10,14 +10,18 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: test-${{ github.workflow }}-${{ github.ref }}
+  # By number, because the ref of a merged pull request is main.
+  group: test-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   chart:
     name: Chart
+    # An edit after the merge, such as a ticked box, needs no test.
+    if: github.event.action != 'edited' || github.event.pull_request.state == 'open'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -33,6 +37,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           for chart in charts/*/; do
             python scripts/release.py check "$(basename "$chart")"
@@ -60,6 +65,7 @@ jobs:
 
   servers:
     name: ${{ matrix.test }}
+    if: github.event.action != 'edited' || github.event.pull_request.state == 'open'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -80,7 +86,7 @@ jobs:
 
   all-checks:
     name: All checks passed
-    if: always()
+    if: always() && (github.event.action != 'edited' || github.event.pull_request.state == 'open')
     needs: [chart, servers]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

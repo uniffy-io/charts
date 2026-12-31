@@ -6,6 +6,7 @@
 """Checks, describes, packages and pushes a release of one chart. CONTRIBUTING.md has the steps."""
 
 import argparse
+import json
 import os
 import pathlib
 import re
@@ -92,6 +93,18 @@ def parse_notes(body: str) -> dict[str, list[str]] | None:
     return notes
 
 
+def description(number: str) -> str:
+    """Of a merged pull request, for a commit whose message was changed during the merge."""
+    request = urllib.request.Request(f"https://api.github.com/repos/{REPOSITORY.removeprefix('https://github.com/')}/pulls/{number}")
+    if token := os.environ.get("GH_TOKEN"):
+        request.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)["body"] or ""
+    except OSError as error:
+        raise ReleaseError(f"Cannot read the description of pull request {number}: {error}") from error
+
+
 def pull_request() -> tuple[str, str, str] | None:
     """Title, body and number of the pull request that runs this, from the workflow."""
     if number := os.environ.get("PR_NUMBER"):
@@ -114,6 +127,8 @@ def changes(chart: str) -> dict[str, list[str]]:
         number = re.search(r" \(#(\d+)\)$", subject)
         link = f"[#{number[1]}]({REPOSITORY}/pull/{number[1]})" if number else f"[{commit[:7]}]({REPOSITORY}/commit/{commit})"
         entries = parse_notes(body)
+        if entries is None and number and commit:
+            entries = parse_notes(description(number[1]))
         if entries is None:
             entries = {OTHER: [subject.removesuffix(number[0]) if number else subject]}
         for section, lines in entries.items():

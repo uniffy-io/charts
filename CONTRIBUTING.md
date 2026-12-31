@@ -21,7 +21,7 @@ Add `-p test_chart.py` to run one of them.
 
 ## Pull requests
 
-If a pull request changes a chart, its description needs a `## Release notes` part. The template shows the format. Write for people who run the chart, or write `None`. The description becomes the commit message, and the release takes the entries from there.
+If a pull request changes a chart, its description needs a `## Release notes` part. The template shows the format. Write for people who run the chart, or write `None`. The release takes the entries from there.
 
 The summary of the test run shows the notes of the next release.
 
