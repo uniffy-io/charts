@@ -1,0 +1,78 @@
+# Every feature on, several replicas, peers for every rule.
+hostname: uniffy.example.com
+global:
+  imageRegistry: registry.example.com/uniffy
+  imagePullSecrets: [{ name: registry-credentials }]
+  labels: { team: platform }
+  podAnnotations: { example.com/reload: "true" }
+  nodeSelector: { kubernetes.io/arch: amd64 }
+image:
+  digests:
+    backend: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+postgres:
+  external:
+    host: postgres-rw.data.svc
+    tls:
+      caSecret: { name: postgres-ca }
+storage:
+  external:
+    endpoint: https://storage.data.svc:9000
+    tls:
+      caSecret: { name: storage-ca }
+search:
+  external:
+    url: http://meilisearch.data.svc:7700
+valkey:
+  persistence: { size: 20Gi, storageClass: fast }
+  extraUsers:
+    - name: exporter
+      rules: "resetkeys resetchannels -@all +ping +info +acl|log"
+      passwordKey: VALKEY_PASSWORD_EXPORTER
+calls:
+  enabled: true
+  turn:
+    urls: ["turn:turn.example.com:3478?transport=udp", "turn:turn.example.com:3478?transport=tcp"]
+livekit:
+  replicas: 2
+  config:
+    room: { max_participants: 50 }
+gateway:
+  parentRef: { name: public, namespace: gateways, sectionName: https }
+operatorApi:
+  allowedCIDRs: [192.0.2.0/24]
+config:
+  BILLING_PROVIDER: stripe
+  EGRESS_WORKER_DRAIN_SECONDS: "300"
+  GOOGLE_CALENDAR_CLIENT_ID: google-client
+  INITIAL_ADMIN_EMAIL: admin@example.com
+  MICROSOFT_CALENDAR_CLIENT_ID: microsoft-client
+  OUTBOUND_ALLOWED_PRIVATE_NETWORKS: "10.20.0.0/16, fd00:20::/64"
+  SMTP_HOST: smtp.example.com
+  SMTP_PORT: "2465"
+  SMTP_USERNAME: uniffy
+configSecrets:
+  - name: proxy-credentials
+    keys: [HTTPS_PROXY]
+    processes: [egress]
+backend: { replicas: 3, env: { DB_POOL_SIZE: "20" } }
+workerCore: { replicas: 3 }
+workerEgress: { replicas: 3, nodeSelector: { workload: burst } }
+workerMedia: { replicas: 2, scratchSizeGiB: 32 }
+frontend: { replicas: 2 }
+networkPolicy:
+  gateway:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateways } } }]
+  monitoring:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } }]
+  externalPostgres:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: data } }, podSelector: { matchLabels: { app: postgres } } }]
+  externalStorage:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: data } }, podSelector: { matchLabels: { app: storage } } }]
+  externalSearch:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: data } }, podSelector: { matchLabels: { app: meilisearch } } }]
+  callMedia:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: turn } } }]
+serviceMonitor:
+  enabled: true
+  namespace: monitoring
+  labels: { release: prometheus }

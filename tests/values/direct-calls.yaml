@@ -1,0 +1,24 @@
+# LiveKit of this chart on a load balancer of its own, with TLS for networks without UDP.
+hostname: uniffy.example.com
+postgres:
+  external:
+    host: postgres.example.com
+storage:
+  external:
+    endpoint: https://s3.example.com
+search:
+  external:
+    url: http://meilisearch.search.svc:7700
+gateway:
+  parentRef: { name: public, namespace: gateways, sectionName: https }
+calls:
+  enabled: true
+  media:
+    externalIP: 203.0.113.10
+    annotations: { example.com/address-pool: calls }
+  tls:
+    hostname: turn.example.com
+    sectionName: turn
+networkPolicy:
+  gateway:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateways } } }]

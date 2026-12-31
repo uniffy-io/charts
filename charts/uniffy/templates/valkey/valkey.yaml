@@ -1,0 +1,117 @@
+{{- define "uniffy.valkey.pod" -}}
+{{- $root := .root }}
+{{- $workload := .root.Values.valkey }}
+{{- $probe := `test "$(valkey-cli --no-auth-warning --user probe --pass probe ping)" = PONG` }}
+initContainers:
+  - name: users
+    image: {{ include "uniffy.storeImage" (dict "root" $root "workload" $workload) }}
+    imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+    command: [sh, -euc]
+    args:
+      - |
+        umask 077
+        hash() { printf %s "$1" | sha256sum | cut -d' ' -f1; }
+        {
+          echo "user default off resetkeys resetchannels -@all"
+          echo "user probe on nopass resetkeys resetchannels -@all +ping"
+          {{- range $index, $user := $.users }}
+          test -n "$PASSWORD_{{ $index }}"
+          echo "user {{ $user.name }} on #$(hash "$PASSWORD_{{ $index }}") $(cat /config/{{ $user.name }}.rules)"
+          {{- end }}
+        } > /run/valkey/users.acl
+    securityContext: {{- include "uniffy.containerSecurity" . | nindent 6 }}
+    resources:
+      requests: { cpu: 10m, memory: 16Mi }
+      limits: { memory: 64Mi }
+    env:
+      {{- range $index, $user := $.users }}
+      - name: PASSWORD_{{ $index }}
+        valueFrom:
+          secretKeyRef:
+            name: {{ $user.secret }}
+            key: {{ $user.passwordKey }}
+      {{- end }}
+    volumeMounts:
+      - name: config
+        mountPath: /config
+        readOnly: true
+      - name: users
+        mountPath: /run/valkey
+containers:
+  - name: valkey
+    image: {{ include "uniffy.storeImage" (dict "root" $root "workload" $workload) }}
+    imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+    command: [valkey-server, /config/valkey.conf]
+    args:
+      - --aclfile
+      - /run/valkey/users.acl
+      - --dir
+      - /data
+      - --port
+      - "6379"
+      # The append only file covers persistence. No snapshots next to it.
+      - --save
+      - ""
+    securityContext: {{- include "uniffy.containerSecurity" . | nindent 6 }}
+    resources: {{- toYaml $workload.resources | nindent 6 }}
+    ports:
+      - name: valkey
+        containerPort: 6379
+    readinessProbe:
+      exec:
+        command: [sh, -c, {{ $probe | quote }}]
+      periodSeconds: 5
+      timeoutSeconds: 5
+      failureThreshold: 3
+    # Loading a large file answers no ping yet, but the port is open.
+    livenessProbe:
+      tcpSocket: { port: valkey }
+      initialDelaySeconds: 10
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 3
+    volumeMounts:
+      - name: config
+        mountPath: /config
+        readOnly: true
+      - name: users
+        mountPath: /run/valkey
+        readOnly: true
+      - name: data
+        mountPath: /data
+volumes:
+  - name: config
+    configMap:
+      name: {{ .name }}
+  - name: users
+    emptyDir:
+      medium: Memory
+      sizeLimit: 1Mi
+{{- end }}
+{{- if .Values.valkey.enabled }}
+{{- /* One user per process. The passwords come from Secrets at start and are stored as hashes, so that no rule file or ConfigMap holds one. */}}
+{{- $users := list }}
+{{- range $process, $row := (include "uniffy.access" . | fromYaml).processes }}
+{{- if has "valkey" $row.stores }}
+{{- $user := printf "uniffy-%s" $process }}
+{{- $users = append $users (dict "name" $user "rules" ($.Files.Get (printf "files/valkey/%s.rules" $user)) "secret" (include "uniffy.valkey.secret" $) "passwordKey" (printf "VALKEY_PASSWORD_%s" $row.suffix)) }}
+{{- end }}
+{{- end }}
+{{- if include "uniffy.livekit.enabled" . }}
+{{- $users = append $users (dict "name" "livekit" "rules" (.Files.Get "files/valkey/livekit.rules") "secret" (include "uniffy.livekit.secret" .) "passwordKey" "LIVEKIT_VALKEY_PASSWORD") }}
+{{- end }}
+{{- range .Values.valkey.extraUsers }}
+{{- $users = append $users (merge (dict "secret" $.Values.existingSecret) .) }}
+{{- end }}
+{{- $files := dict }}
+{{- $lines := list }}
+{{- range $setting, $value := .Values.valkey.config }}
+{{- $lines = append $lines (printf "%s %s" $setting (include "uniffy.settingValue" $value)) }}
+{{- end }}
+{{- $_ := set $files "valkey.conf" (printf "%s\n" (join "\n" $lines)) }}
+{{- range $users }}
+{{- $_ := set $files (printf "%s.rules" .name) (printf "%s\n" (trim .rules)) }}
+{{- end }}
+{{- $pod := include "uniffy.valkey.pod" (dict "root" . "name" (printf "%s-valkey" (include "uniffy.fullname" .)) "users" $users) }}
+{{ include "uniffy.store" (dict "root" . "component" "valkey" "workload" .Values.valkey "port" 6379 "uid" 999 "gid" 1000 "grace" 60 "files" $files "secrets" (list "valkey" "livekit") "pod" $pod) }}
+{{- end }}

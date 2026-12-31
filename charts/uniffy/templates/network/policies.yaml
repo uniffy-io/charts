@@ -1,0 +1,173 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $n := .Values.networkPolicy }}
+{{- $calls := .Values.calls.enabled }}
+{{- $egress := dict
+  "backend" (list "dns" "postgres" "valkey" "storage" "search")
+  "worker-core" (list "dns" "postgres" "valkey" "storage" "search" "mail")
+  "worker-egress" (list "dns" "postgres" "valkey" "storage" "search" "internet")
+  "worker-media" (list "dns" "valkey" "storage")
+  "migrate" (list "dns" "postgres" "storage" "search")
+  "frontend" list
+}}
+{{- if $calls }}
+{{- range list "backend" "worker-core" }}
+{{- $_ := set $egress . (append (index $egress .) "livekit") }}
+{{- end }}
+{{- end }}
+{{- $ownLivekit := include "uniffy.livekit.enabled" . }}
+{{- $pods := dict }}
+{{- range list "backend" "worker-core" "livekit" "test" }}
+{{- $_ := set $pods . (include "uniffy.network.pods" (dict "root" $ "component" .) | fromYaml) }}
+{{- end }}
+{{- $livekitPeers := ternary (list $pods.livekit) $n.externalLivekit.peers (eq $ownLivekit "true") }}
+{{- $gateway := list }}
+{{- if $n.gateway.peers }}{{ $gateway = append $n.gateway.peers $pods.test }}{{ end }}
+{{- $extra := dict "backend" $n.extraEgress.api "worker-core" $n.extraEgress.core "worker-egress" $n.extraEgress.egress "worker-media" $n.extraEgress.media "migrate" $n.extraEgress.migrate "frontend" list }}
+{{- $metrics := dict "worker-core" 9091 "worker-egress" 9092 "worker-media" 9093 }}
+{{- range $component, $rules := $egress }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "uniffy.fullname" $ }}-{{ $component }}
+  labels: {{- include "uniffy.labels" (dict "root" $ "component" $component) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "uniffy.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  {{- if eq $component "backend" }}
+  ingress:
+    {{- include "uniffy.network.rule" (dict "direction" "from" "peers" $gateway "ports" (list 8000)) | nindent 4 }}
+    {{- if $gateway }}
+    {{- with $n.monitoring.peers }}
+    {{- include "uniffy.network.rule" (dict "direction" "from" "peers" . "ports" (list 8000)) | nindent 4 }}
+    {{- end }}
+    {{- if and $calls $livekitPeers }}
+    # LiveKit reports call events to the API.
+    {{- include "uniffy.network.rule" (dict "direction" "from" "peers" $livekitPeers "ports" (list 8000)) | nindent 4 }}
+    {{- end }}
+    {{- end }}
+  {{- else if eq $component "frontend" }}
+  ingress:
+    {{- include "uniffy.network.rule" (dict "direction" "from" "peers" $gateway "ports" (list 8080)) | nindent 4 }}
+  {{- else if hasKey $metrics $component }}
+  ingress:
+    {{- include "uniffy.network.rule" (dict "direction" "from" "peers" $n.monitoring.peers "ports" (list (index $metrics $component))) | nindent 4 }}
+  {{- end }}
+  {{- $more := index $extra $component }}
+  {{- if or $rules $more }}
+  egress:
+    {{- range $rules }}
+    {{- include (printf "uniffy.network.%s" .) $ | nindent 4 }}
+    {{- end }}
+    {{- with $more }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- range $store, $port := dict "postgres" 5432 "storage" 9000 "search" 7700 }}
+{{- if (index $.Values $store).enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "uniffy.fullname" $ }}-{{ $store }}
+  labels: {{- include "uniffy.labels" (dict "root" $ "component" $store) | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "uniffy.selectorLabels" (dict "root" $ "component" $store) | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: {{ $port }} }
+      from:
+        {{- range $component, $rules := $egress }}
+        {{- if has $store $rules }}
+        - podSelector:
+            matchLabels: {{- include "uniffy.selectorLabels" (dict "root" $ "component" $component) | nindent 14 }}
+        {{- end }}
+        {{- end }}
+{{- end }}
+{{- end }}
+{{- if .Values.valkey.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "uniffy.fullname" . }}-valkey
+  labels: {{- include "uniffy.labels" (dict "root" . "component" "valkey") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "uniffy.selectorLabels" (dict "root" . "component" "valkey") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 6379 }
+      from:
+        {{- range concat (list "backend" "worker-core" "worker-egress" "worker-media") (ternary (list "livekit") list (eq $ownLivekit "true")) }}
+        - podSelector:
+            matchLabels: {{- include "uniffy.selectorLabels" (dict "root" $ "component" .) | nindent 14 }}
+        {{- end }}
+        {{- if .Values.valkey.extraUsers }}
+        {{- with $n.monitoring.peers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- end }}
+{{- end }}
+{{- if $ownLivekit }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "uniffy.fullname" . }}-livekit
+  labels: {{- include "uniffy.labels" (dict "root" . "component" "livekit") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "uniffy.selectorLabels" (dict "root" . "component" "livekit") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    {{- $callers := list }}
+    {{- if $gateway }}{{ $callers = concat $gateway (list $pods.backend (index $pods "worker-core")) }}{{ end }}
+    {{- include "uniffy.network.rule" (dict "direction" "from" "peers" $callers "ports" (list 7880)) | nindent 4 }}
+    {{- if include "uniffy.livekit.tls" . }}
+    {{- include "uniffy.network.rule" (dict "direction" "from" "peers" $gateway "ports" (list 3478)) | nindent 4 }}
+    {{- end }}
+    {{- include "uniffy.network.rule" (dict "direction" "from" "peers" $n.monitoring.peers "ports" (list 6789)) | nindent 4 }}
+    # Audio and video. The answers belong to the same connections and need no rule.
+    - ports:
+        {{- range include "uniffy.livekit.mediaPorts" . | fromYamlArray }}
+        - { protocol: {{ .protocol }}, port: {{ .target }} }
+        {{- end }}
+      {{- with $n.callMedia.peers }}
+      from: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    {{- $relay := eq (include "uniffy.livekit.mode" .) "relay" }}
+    {{- if $relay }}
+    # One LiveKit pod passes on calls that live in another one.
+    - ports:
+        - { protocol: UDP, port: 7882 }
+      from: {{- toYaml (list $pods.livekit) | nindent 8 }}
+    {{- end }}
+  egress:
+    {{- include "uniffy.network.dns" . | nindent 4 }}
+    {{- include "uniffy.network.valkey" . | nindent 4 }}
+    {{- include "uniffy.network.rule" (dict "direction" "to" "peers" (list $pods.backend) "ports" (list 8000)) | nindent 4 }}
+    {{- if $relay }}
+    - ports:
+        - { protocol: UDP, port: 7882 }
+      to: {{- toYaml (list $pods.livekit) | nindent 8 }}
+    {{- else if include "uniffy.livekit.tls" . }}
+    # Audio and video that arrive over TLS go on to the public address of this same
+    # pod. On the way they may pass a pod of the load balancer or the Gateway.
+    - ports:
+        - { protocol: UDP, port: {{ .Values.calls.media.udpPort }} }
+      to:
+        - namespaceSelector: {}
+        - ipBlock:
+            cidr: {{ .Values.calls.media.externalIP }}/32
+    {{- end }}
+    {{- with $n.extraEgress.livekit }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}

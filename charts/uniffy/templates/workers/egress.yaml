@@ -1,0 +1,17 @@
+{{- $drain := int (default "20" .Values.config.EGRESS_WORKER_DRAIN_SECONDS) -}}
+{{- include "uniffy.deployment" (dict
+  "root" .
+  "component" "worker-egress"
+  "workload" .Values.workerEgress
+  "process" "egress"
+  "image" "backend"
+  "uid" 10001
+  "command" (list "python" "-m" "uniffy" "--worker-egress")
+  "port" 9092
+  "portName" "metrics"
+  "probe" "/metrics"
+  "grace" (max 30 (add $drain 15))
+  "waitForSchema" true
+  "tmpSize" "1Gi"
+  "env" (dict "EGRESS_WORKER_METRICS_PORT" 9092)
+) }}

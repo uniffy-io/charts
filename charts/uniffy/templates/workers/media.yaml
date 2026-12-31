@@ -1,0 +1,21 @@
+{{- $scratch := .Values.workerMedia.scratchSizeGiB -}}
+{{- include "uniffy.deployment" (dict
+  "root" .
+  "component" "worker-media"
+  "workload" .Values.workerMedia
+  "process" "media"
+  "image" "media"
+  "uid" 10001
+  "command" (list "python" "-m" "uniffy" "--worker-media")
+  "port" 9093
+  "portName" "metrics"
+  "probe" "/metrics"
+  "grace" 60
+  "tmpSize" "256Mi"
+  "scratchSizeGiB" $scratch
+  "env" (dict
+    "MEDIA_WORKER_METRICS_PORT" 9093
+    "MEDIA_SCRATCH_DIRECTORY" "/var/lib/uniffy/media"
+    "MEDIA_SCRATCH_MAX_BYTES" (printf "%d" (mul $scratch 1073741824))
+    "TMPDIR" "/var/lib/uniffy/media")
+) }}

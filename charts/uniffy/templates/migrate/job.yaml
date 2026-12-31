@@ -1,0 +1,54 @@
+{{- define "uniffy.migrate.pod" -}}
+{{- $workload := .Values.migrate -}}
+{{- $scope := dict "root" . "component" "migrate" "workload" $workload -}}
+{{- $ca := dict "root" . "postgres" true "storage" true -}}
+metadata:
+  labels: {{- include "uniffy.podLabels" $scope | nindent 4 }}
+  annotations: {{- include "uniffy.podAnnotations" (merge (dict "own" (dict "checksum/config" (include "uniffy.configChecksum" .))) $scope) | nindent 4 }}
+spec:
+  restartPolicy: OnFailure
+  serviceAccountName: {{ include "uniffy.fullname" . }}-migrate
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext: {{- include "uniffy.podSecurity" (dict "uid" 10001 "gid" 10001) | nindent 4 }}
+  {{- with include "uniffy.scheduling" $scope | trim }}
+  {{- . | nindent 2 }}
+  {{- end }}
+  containers:
+    - name: migrate
+      image: {{ include "uniffy.appImage" (dict "root" . "image" "backend") }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      args: [python, -m, uniffy, --migrate]
+      securityContext: {{- include "uniffy.containerSecurity" . | nindent 8 }}
+      resources: {{- toYaml $workload.resources | nindent 8 }}
+      envFrom:
+        - configMapRef:
+            name: {{ include "uniffy.fullname" . }}-config
+      {{- $env := dict }}
+      {{- include "uniffy.env.process" (dict "root" . "env" $env "process" "migrate" "workload" $workload) }}
+      env: {{- include "uniffy.env.render" $env | trim | nindent 8 }}
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        {{- with include "uniffy.ca.mounts" $ca | trim }}
+        {{- . | nindent 8 }}
+        {{- end }}
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 1Gi
+    {{- with include "uniffy.ca.volumes" $ca | trim }}
+    {{- . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- $pod := include "uniffy.migrate.pod" . -}}
+# A Job cannot change, so every image or setting gets a Job of its own name.
+# This is no Helm hook: GitOps tools and plain installs then treat it alike.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "uniffy.fullname" . }}-migrate-{{ $pod | sha256sum | trunc 8 }}
+  labels: {{- include "uniffy.labels" (dict "root" . "component" "migrate") | nindent 4 }}
+spec:
+  backoffLimit: 10
+  template: {{- $pod | nindent 4 }}

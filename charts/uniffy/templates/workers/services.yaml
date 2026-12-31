@@ -1,0 +1,14 @@
+{{- range $component := list "worker-core" "worker-egress" "worker-media" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "uniffy.fullname" $ }}-{{ $component }}
+  labels: {{- include "uniffy.labels" (dict "root" $ "component" $component) | nindent 4 }}
+spec:
+  selector: {{- include "uniffy.selectorLabels" (dict "root" $ "component" $component) | nindent 4 }}
+  ports:
+    - name: metrics
+      port: 80
+      targetPort: metrics
+{{- end }}

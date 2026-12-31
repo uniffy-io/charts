@@ -1,0 +1,2606 @@
+---
+# Source: uniffy/templates/network/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uniffy-backend
+  labels:
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: backend
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8000 }
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateways
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: test
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    # LiveKit reports call events to the API.
+    - ports:
+        - { protocol: TCP, port: 8000 }
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: livekit
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+  egress:
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+    - ports:
+        - { protocol: TCP, port: 5432 }
+    - ports:
+        - { protocol: TCP, port: 6379 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: valkey
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    - ports:
+        - { protocol: TCP, port: 443 }
+    - ports:
+        - { protocol: TCP, port: 7700 }
+    - ports:
+        - { protocol: TCP, port: 7880 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: livekit
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+
+---
+# Source: uniffy/templates/network/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uniffy-frontend
+  labels:
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: frontend
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 8080 }
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateways
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: test
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+
+---
+# Source: uniffy/templates/network/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uniffy-migrate
+  labels:
+    app.kubernetes.io/component: migrate
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: migrate
+  policyTypes: [Ingress, Egress]
+  egress:
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+    - ports:
+        - { protocol: TCP, port: 5432 }
+    - ports:
+        - { protocol: TCP, port: 443 }
+    - ports:
+        - { protocol: TCP, port: 7700 }
+
+---
+# Source: uniffy/templates/network/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uniffy-worker-core
+  labels:
+    app.kubernetes.io/component: worker-core
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-core
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 9091 }
+  egress:
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+    - ports:
+        - { protocol: TCP, port: 5432 }
+    - ports:
+        - { protocol: TCP, port: 6379 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: valkey
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    - ports:
+        - { protocol: TCP, port: 443 }
+    - ports:
+        - { protocol: TCP, port: 7700 }
+    - ports:
+        - { protocol: TCP, port: 25 }
+        - { protocol: TCP, port: 465 }
+        - { protocol: TCP, port: 587 }
+        - { protocol: TCP, port: 2525 }
+    - ports:
+        - { protocol: TCP, port: 7880 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: livekit
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+
+---
+# Source: uniffy/templates/network/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uniffy-worker-egress
+  labels:
+    app.kubernetes.io/component: worker-egress
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-egress
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 9092 }
+  egress:
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+    - ports:
+        - { protocol: TCP, port: 5432 }
+    - ports:
+        - { protocol: TCP, port: 6379 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: valkey
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    - ports:
+        - { protocol: TCP, port: 443 }
+    - ports:
+        - { protocol: TCP, port: 7700 }
+    - ports:
+        - { protocol: TCP, port: 1, endPort: 65535 }
+      to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+        - ipBlock:
+            cidr: ::/0
+            except: ["::1/128", "fc00::/7", "fe80::/10"]
+
+---
+# Source: uniffy/templates/network/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uniffy-worker-media
+  labels:
+    app.kubernetes.io/component: worker-media
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-media
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 9093 }
+  egress:
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+    - ports:
+        - { protocol: TCP, port: 6379 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: valkey
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    - ports:
+        - { protocol: TCP, port: 443 }
+
+---
+# Source: uniffy/templates/network/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uniffy-valkey
+  labels:
+    app.kubernetes.io/component: valkey
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: valkey
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 6379 }
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: backend
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: worker-core
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: worker-egress
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: worker-media
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: livekit
+
+---
+# Source: uniffy/templates/network/policies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: uniffy-livekit
+  labels:
+    app.kubernetes.io/component: livekit
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: livekit
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: 7880 }
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateways
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: test
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: backend
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: worker-core
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    - ports:
+        - { protocol: TCP, port: 3478 }
+      from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateways
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: test
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    - ports:
+        - { protocol: TCP, port: 6789 }
+    # Audio and video. The answers belong to the same connections and need no rule.
+    - ports:
+        - { protocol: UDP, port: 3478 }
+        - { protocol: TCP, port: 3478 }
+    # One LiveKit pod passes on calls that live in another one.
+    - ports:
+        - { protocol: UDP, port: 7882 }
+      from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: livekit
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+  egress:
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+    - ports:
+        - { protocol: TCP, port: 6379 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: valkey
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    - ports:
+        - { protocol: TCP, port: 8000 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: backend
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+    - ports:
+        - { protocol: UDP, port: 7882 }
+      to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: livekit
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/name: uniffy
+
+---
+# Source: uniffy/templates/poddisruptionbudgets.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: uniffy-backend
+  labels:
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: backend
+
+---
+# Source: uniffy/templates/poddisruptionbudgets.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: uniffy-worker-core
+  labels:
+    app.kubernetes.io/component: worker-core
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-core
+
+---
+# Source: uniffy/templates/poddisruptionbudgets.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: uniffy-worker-egress
+  labels:
+    app.kubernetes.io/component: worker-egress
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-egress
+
+---
+# Source: uniffy/templates/poddisruptionbudgets.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: uniffy-worker-media
+  labels:
+    app.kubernetes.io/component: worker-media
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-media
+
+---
+# Source: uniffy/templates/poddisruptionbudgets.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: uniffy-frontend
+  labels:
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: frontend
+
+---
+# Source: uniffy/templates/poddisruptionbudgets.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: uniffy-livekit
+  labels:
+    app.kubernetes.io/component: livekit
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: livekit
+
+---
+# Source: uniffy/templates/serviceaccounts.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uniffy-backend
+  labels:
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: uniffy/templates/serviceaccounts.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uniffy-worker-core
+  labels:
+    app.kubernetes.io/component: worker-core
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: uniffy/templates/serviceaccounts.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uniffy-worker-egress
+  labels:
+    app.kubernetes.io/component: worker-egress
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: uniffy/templates/serviceaccounts.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uniffy-worker-media
+  labels:
+    app.kubernetes.io/component: worker-media
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: uniffy/templates/serviceaccounts.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uniffy-frontend
+  labels:
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: uniffy/templates/serviceaccounts.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uniffy-migrate
+  labels:
+    app.kubernetes.io/component: migrate
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: uniffy/templates/serviceaccounts.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uniffy-livekit
+  labels:
+    app.kubernetes.io/component: livekit
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: uniffy/templates/valkey/valkey.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: uniffy-valkey
+  labels:
+    app.kubernetes.io/component: valkey
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: uniffy/templates/livekit/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: uniffy-livekit
+  labels:
+    app.kubernetes.io/component: livekit
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+type: Opaque
+data:
+  LIVEKIT_API_SECRET: Z2VuZXJhdGVk
+  LIVEKIT_VALKEY_PASSWORD: Z2VuZXJhdGVk
+
+---
+# Source: uniffy/templates/valkey/secret.yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: uniffy-valkey
+  labels:
+    app.kubernetes.io/component: valkey
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+type: Opaque
+data:
+  VALKEY_PASSWORD_API: Z2VuZXJhdGVk
+  VALKEY_PASSWORD_CORE: Z2VuZXJhdGVk
+  VALKEY_PASSWORD_EGRESS: Z2VuZXJhdGVk
+  VALKEY_PASSWORD_MEDIA: Z2VuZXJhdGVk
+
+---
+# Source: uniffy/templates/config.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: uniffy-config
+  labels:
+    app.kubernetes.io/component: config
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+data:
+  {}
+
+---
+# Source: uniffy/templates/valkey/valkey.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: uniffy-valkey
+  labels:
+    app.kubernetes.io/component: valkey
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+data:
+  livekit.rules: |
+    resetkeys resetchannels db=1 ~* &*|* -@all +@read +@write +@pubsub +@transaction +@scripting +@connection -@dangerous -pubsub -function -script|flush -script|kill
+  uniffy-api.rules: |
+    resetkeys resetchannels db=0 ~* &[a-z]* &realtime:doc:* &realtime:perm:* &realtime:defaults:* &auth:revoke:* &auth:revoke_sid:* &auth:revoke_org:* &org_deks:invalidate:* &integration_connections:invalidate:* &provider_keys:invalidate:* +@all -@dangerous +info +config|get
+  uniffy-core.rules: |
+    resetkeys resetchannels db=0 ~* &[a-z]* &realtime:doc:* &realtime:perm:* &realtime:defaults:* &auth:revoke:* &auth:revoke_sid:* &auth:revoke_org:* &org_deks:invalidate:* &integration_connections:invalidate:* &provider_keys:invalidate:* +@all -@dangerous +info +config|get
+  uniffy-egress.rules: |
+    resetkeys resetchannels db=0 ~* &[a-z]* &realtime:doc:* &realtime:perm:* &realtime:defaults:* &auth:revoke:* &auth:revoke_sid:* &auth:revoke_org:* &org_deks:invalidate:* &integration_connections:invalidate:* &provider_keys:invalidate:* +@all -@dangerous +info +config|get
+  uniffy-media.rules: |
+    resetkeys resetchannels db=0 ~uniffy:queue:media ~uniffy:queue:media:health-check ~arq:job:media:* ~arq:in-progress:media:* ~arq:retry:media:* ~arq:result:media:* ~arq:abort %W~uniffy:media:results -@all +ping +select +client|setinfo +client|setname +watch +unwatch +multi +exec +discard +exists +get +set +setex +psetex +del +incrby +expire +pexpire +zadd +zcard +zrange +zrangebyscore +zrem +zscore +xadd
+  valkey.conf: |
+    appendfsync everysec
+    appendonly yes
+    maxmemory 640mb
+    maxmemory-policy noeviction
+
+---
+# Source: uniffy/templates/backend/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniffy-backend
+  labels:
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  selector:
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/component: backend
+  ports:
+    # WebSocket upgrades, webhooks and metrics need HTTP/1.1.
+    - name: http
+      port: 80
+      targetPort: http
+      appProtocol: http
+    # Calls and streams share connections over cleartext HTTP/2.
+    - name: h2c
+      port: 8080
+      targetPort: http
+      appProtocol: kubernetes.io/h2c
+
+---
+# Source: uniffy/templates/frontend/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniffy-frontend
+  labels:
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  selector:
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/component: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+
+---
+# Source: uniffy/templates/livekit/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniffy-livekit
+  labels:
+    app.kubernetes.io/component: livekit
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  selector:
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/component: livekit
+  ports:
+    - name: http
+      port: 7880
+      targetPort: http
+    - name: metrics
+      port: 6789
+      targetPort: metrics
+    - name: turn
+      port: 3478
+      targetPort: 3478
+
+---
+# Source: uniffy/templates/livekit/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniffy-livekit-media
+  labels:
+    app.kubernetes.io/component: livekit
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+  annotations:
+    example.com/address-pool: calls
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/component: livekit
+  ports:
+    - name: media-udp
+      protocol: UDP
+      port: 443
+      targetPort: media-udp
+    - name: media-tcp
+      protocol: TCP
+      port: 443
+      targetPort: media-tcp
+
+---
+# Source: uniffy/templates/valkey/valkey.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniffy-valkey
+  labels:
+    app.kubernetes.io/component: valkey
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  selector:
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/component: valkey
+  ports:
+    - name: valkey
+      port: 6379
+      targetPort: valkey
+
+---
+# Source: uniffy/templates/workers/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniffy-worker-core
+  labels:
+    app.kubernetes.io/component: worker-core
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  selector:
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/component: worker-core
+  ports:
+    - name: metrics
+      port: 80
+      targetPort: metrics
+
+---
+# Source: uniffy/templates/workers/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniffy-worker-egress
+  labels:
+    app.kubernetes.io/component: worker-egress
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  selector:
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/component: worker-egress
+  ports:
+    - name: metrics
+      port: 80
+      targetPort: metrics
+
+---
+# Source: uniffy/templates/workers/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniffy-worker-media
+  labels:
+    app.kubernetes.io/component: worker-media
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  selector:
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/component: worker-media
+  ports:
+    - name: metrics
+      port: 80
+      targetPort: metrics
+
+---
+# Source: uniffy/templates/backend/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uniffy-backend
+  labels:
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  replicas: 1
+  # A pod that waits for the schema makes no progress until the migration ends.
+  progressDeadlineSeconds: 900
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/instance: uniffy
+        app.kubernetes.io/name: uniffy
+        app.kubernetes.io/part-of: uniffy
+      annotations:
+        checksum/config: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+        checksum/livekit-secret: generated
+        checksum/valkey-secret: generated
+    spec:
+      serviceAccountName: uniffy-backend
+      automountServiceAccountToken: false
+      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: backend
+          matchLabelKeys: [pod-template-hash]
+      initContainers:
+        - name: wait-for-schema
+          image: ghcr.io/uniffy-io/uniffy:0.0.10
+          imagePullPolicy: IfNotPresent
+          args: [python, -m, uniffy, --check-schema, --wait, "600"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          env:
+            - name: PGSSLMODE
+              value: "verify-full"
+            - name: PGSSLROOTCERT
+              value: "/etc/ssl/certs/ca-certificates.crt"
+            - name: POSTGRES_DB
+              value: "uniffy"
+            - name: POSTGRES_HOST
+              value: "postgres.example.com"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD_API
+                  name: uniffy-secret
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: "uniffy_api"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: backend
+          image: ghcr.io/uniffy-io/uniffy:0.0.10
+          imagePullPolicy: IfNotPresent
+          args:
+            - python
+            - -m
+            - uniffy
+            - --backend
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+          ports:
+            - name: http
+              containerPort: 8000
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # The gateway needs a moment to stop sending requests to this pod.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          envFrom:
+            - configMapRef:
+                name: uniffy-config
+          env:
+            - name: APP_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: APP_MASTER_KEY
+                  name: uniffy-secret
+            - name: CORS_ORIGINS
+              value: "https://uniffy.example.com"
+            - name: ENVIRONMENT
+              value: "production"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: JWT_SECRET_KEY
+                  name: uniffy-secret
+            - name: LIVEKIT_API_KEY
+              value: "uniffy"
+            - name: LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: LIVEKIT_API_SECRET
+                  name: uniffy-livekit
+            - name: LIVEKIT_HOST
+              value: "http://uniffy-livekit:7880"
+            - name: LIVEKIT_TURN_URLS
+              value: "turn:calls.example.com:443?transport=udp,turn:calls.example.com:443?transport=tcp,turns:turn.example.com:443?transport=tcp"
+            - name: LIVEKIT_WS_URL
+              value: "/livekit"
+            - name: LOG_FORMAT
+              value: "json"
+            - name: MEILISEARCH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: MEILISEARCH_API_KEY
+                  name: uniffy-secret
+            - name: MEILISEARCH_INDEX_NAME
+              value: "uniffy"
+            - name: MEILISEARCH_URL
+              value: "http://meilisearch.search.svc:7700"
+            - name: PGSSLMODE
+              value: "verify-full"
+            - name: PGSSLROOTCERT
+              value: "/etc/ssl/certs/ca-certificates.crt"
+            - name: PORT
+              value: "8000"
+            - name: POSTGRES_DB
+              value: "uniffy"
+            - name: POSTGRES_HOST
+              value: "postgres.example.com"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD_API
+                  name: uniffy-secret
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: "uniffy_api"
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_API
+                  name: uniffy-secret
+            - name: S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: S3_ENDPOINT_URL
+              value: "https://s3.example.com"
+            - name: S3_REGION
+              value: "us-east-1"
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_KEY_API
+                  name: uniffy-secret
+            - name: S3_USE_SSL
+              value: "true"
+            - name: UNIFFY_BASE_URL
+              value: "https://uniffy.example.com"
+            - name: VALKEY_DATABASE
+              value: "0"
+            - name: VALKEY_HOST
+              value: "uniffy-valkey"
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: VALKEY_PASSWORD_API
+                  name: uniffy-valkey
+            - name: VALKEY_PORT
+              value: "6379"
+            - name: VALKEY_USERNAME
+              value: "uniffy-api"
+            - name: WORKERS
+              value: "1"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+
+---
+# Source: uniffy/templates/frontend/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uniffy-frontend
+  labels:
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: frontend
+        app.kubernetes.io/instance: uniffy
+        app.kubernetes.io/name: uniffy
+        app.kubernetes.io/part-of: uniffy
+    spec:
+      serviceAccountName: uniffy-frontend
+      automountServiceAccountToken: false
+      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: frontend
+          matchLabelKeys: [pod-template-hash]
+      containers:
+        - name: frontend
+          image: ghcr.io/uniffy-io/uniffy-frontend:0.0.10
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            limits:
+              memory: 128Mi
+            requests:
+              cpu: 25m
+              memory: 32Mi
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # The gateway needs a moment to stop sending requests to this pod.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+
+---
+# Source: uniffy/templates/livekit/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uniffy-livekit
+  labels:
+    app.kubernetes.io/component: livekit
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: livekit
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: livekit
+        app.kubernetes.io/instance: uniffy
+        app.kubernetes.io/name: uniffy
+        app.kubernetes.io/part-of: uniffy
+      annotations:
+        checksum/livekit-secret: generated
+    spec:
+      serviceAccountName: uniffy-livekit
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # LiveKit takes no new calls after the stop signal and ends with the last one.
+      terminationGracePeriodSeconds: 3600
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: livekit
+          matchLabelKeys: [pod-template-hash]
+      containers:
+        - name: livekit
+          image: docker.io/livekit/livekit-server:v1.14.1@sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            limits:
+              memory: 2Gi
+            requests:
+              cpu: 500m
+              memory: 512Mi
+          ports:
+            - name: http
+              containerPort: 7880
+            - name: metrics
+              containerPort: 6789
+            - name: media-udp
+              protocol: UDP
+              containerPort: 3478
+            - name: media-tcp
+              protocol: TCP
+              containerPort: 3478
+          startupProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          env:
+            - name: LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: uniffy-livekit
+                  key: LIVEKIT_API_SECRET
+            - name: LIVEKIT_KEYS
+              value: "uniffy: $(LIVEKIT_API_SECRET)"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: uniffy-livekit
+                  key: LIVEKIT_VALKEY_PASSWORD
+            # The address LiveKit offers for audio and video. Left empty, it would
+            # ask a public STUN server.
+            - name: NODE_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: LIVEKIT_CONFIG
+              value: |
+                logging:
+                  json: true
+                port: 7880
+                prometheus:
+                  port: 6789
+                redis:
+                  address: uniffy-valkey:6379
+                  db: 1
+                  username: livekit
+                rtc:
+                  tcp_port: 0
+                  udp_port: 7882
+                  use_external_ip: false
+                turn:
+                  allow_restricted_peer_cidrs:
+                  - 10.42.0.0/16
+                  domain: turn.example.com
+                  enabled: true
+                  external_tls: true
+                  tls_port: 3478
+                  udp_port: 3478
+                webhook:
+                  api_key: uniffy
+                  urls:
+                  - http://uniffy-backend/internal/webhooks/livekit
+
+---
+# Source: uniffy/templates/workers/core.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uniffy-worker-core
+  labels:
+    app.kubernetes.io/component: worker-core
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  replicas: 1
+  # A pod that waits for the schema makes no progress until the migration ends.
+  progressDeadlineSeconds: 900
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-core
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: worker-core
+        app.kubernetes.io/instance: uniffy
+        app.kubernetes.io/name: uniffy
+        app.kubernetes.io/part-of: uniffy
+      annotations:
+        checksum/config: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+        checksum/livekit-secret: generated
+        checksum/valkey-secret: generated
+    spec:
+      serviceAccountName: uniffy-worker-core
+      automountServiceAccountToken: false
+      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: worker-core
+          matchLabelKeys: [pod-template-hash]
+      initContainers:
+        - name: wait-for-schema
+          image: ghcr.io/uniffy-io/uniffy:0.0.10
+          imagePullPolicy: IfNotPresent
+          args: [python, -m, uniffy, --check-schema, --wait, "600"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          env:
+            - name: PGSSLMODE
+              value: "verify-full"
+            - name: PGSSLROOTCERT
+              value: "/etc/ssl/certs/ca-certificates.crt"
+            - name: POSTGRES_DB
+              value: "uniffy"
+            - name: POSTGRES_HOST
+              value: "postgres.example.com"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD_CORE
+                  name: uniffy-secret
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: "uniffy_core"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: worker-core
+          image: ghcr.io/uniffy-io/uniffy:0.0.10
+          imagePullPolicy: IfNotPresent
+          args:
+            - python
+            - -m
+            - uniffy
+            - --worker-core
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 384Mi
+          ports:
+            - name: metrics
+              containerPort: 9091
+          startupProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          envFrom:
+            - configMapRef:
+                name: uniffy-config
+          env:
+            - name: APP_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: APP_MASTER_KEY
+                  name: uniffy-secret
+            - name: CORE_WORKER_METRICS_PORT
+              value: "9091"
+            - name: ENVIRONMENT
+              value: "production"
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: JWT_SECRET_KEY
+                  name: uniffy-secret
+            - name: LIVEKIT_API_KEY
+              value: "uniffy"
+            - name: LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: LIVEKIT_API_SECRET
+                  name: uniffy-livekit
+            - name: LIVEKIT_HOST
+              value: "http://uniffy-livekit:7880"
+            - name: LIVEKIT_WS_URL
+              value: "/livekit"
+            - name: LOG_FORMAT
+              value: "json"
+            - name: MEILISEARCH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: MEILISEARCH_API_KEY
+                  name: uniffy-secret
+            - name: MEILISEARCH_INDEX_NAME
+              value: "uniffy"
+            - name: MEILISEARCH_URL
+              value: "http://meilisearch.search.svc:7700"
+            - name: PGSSLMODE
+              value: "verify-full"
+            - name: PGSSLROOTCERT
+              value: "/etc/ssl/certs/ca-certificates.crt"
+            - name: POSTGRES_DB
+              value: "uniffy"
+            - name: POSTGRES_HOST
+              value: "postgres.example.com"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD_CORE
+                  name: uniffy-secret
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: "uniffy_core"
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_CORE
+                  name: uniffy-secret
+            - name: S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: S3_ENDPOINT_URL
+              value: "https://s3.example.com"
+            - name: S3_REGION
+              value: "us-east-1"
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_KEY_CORE
+                  name: uniffy-secret
+            - name: S3_USE_SSL
+              value: "true"
+            - name: UNIFFY_BASE_URL
+              value: "https://uniffy.example.com"
+            - name: VALKEY_DATABASE
+              value: "0"
+            - name: VALKEY_HOST
+              value: "uniffy-valkey"
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: VALKEY_PASSWORD_CORE
+                  name: uniffy-valkey
+            - name: VALKEY_PORT
+              value: "6379"
+            - name: VALKEY_USERNAME
+              value: "uniffy-core"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+
+---
+# Source: uniffy/templates/workers/egress.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uniffy-worker-egress
+  labels:
+    app.kubernetes.io/component: worker-egress
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  replicas: 1
+  # A pod that waits for the schema makes no progress until the migration ends.
+  progressDeadlineSeconds: 900
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-egress
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: worker-egress
+        app.kubernetes.io/instance: uniffy
+        app.kubernetes.io/name: uniffy
+        app.kubernetes.io/part-of: uniffy
+      annotations:
+        checksum/config: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+        checksum/valkey-secret: generated
+    spec:
+      serviceAccountName: uniffy-worker-egress
+      automountServiceAccountToken: false
+      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 35
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: worker-egress
+          matchLabelKeys: [pod-template-hash]
+      initContainers:
+        - name: wait-for-schema
+          image: ghcr.io/uniffy-io/uniffy:0.0.10
+          imagePullPolicy: IfNotPresent
+          args: [python, -m, uniffy, --check-schema, --wait, "600"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          env:
+            - name: PGSSLMODE
+              value: "verify-full"
+            - name: PGSSLROOTCERT
+              value: "/etc/ssl/certs/ca-certificates.crt"
+            - name: POSTGRES_DB
+              value: "uniffy"
+            - name: POSTGRES_HOST
+              value: "postgres.example.com"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD_EGRESS
+                  name: uniffy-secret
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: "uniffy_egress"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: worker-egress
+          image: ghcr.io/uniffy-io/uniffy:0.0.10
+          imagePullPolicy: IfNotPresent
+          args:
+            - python
+            - -m
+            - uniffy
+            - --worker-egress
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 384Mi
+          ports:
+            - name: metrics
+              containerPort: 9092
+          startupProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          envFrom:
+            - configMapRef:
+                name: uniffy-config
+          env:
+            - name: APP_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: APP_MASTER_KEY
+                  name: uniffy-secret
+            - name: EGRESS_WORKER_METRICS_PORT
+              value: "9092"
+            - name: ENVIRONMENT
+              value: "production"
+            - name: LOG_FORMAT
+              value: "json"
+            - name: MEILISEARCH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: MEILISEARCH_API_KEY
+                  name: uniffy-secret
+            - name: MEILISEARCH_INDEX_NAME
+              value: "uniffy"
+            - name: MEILISEARCH_URL
+              value: "http://meilisearch.search.svc:7700"
+            - name: PGSSLMODE
+              value: "verify-full"
+            - name: PGSSLROOTCERT
+              value: "/etc/ssl/certs/ca-certificates.crt"
+            - name: POSTGRES_DB
+              value: "uniffy"
+            - name: POSTGRES_HOST
+              value: "postgres.example.com"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_PASSWORD_EGRESS
+                  name: uniffy-secret
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: "uniffy_egress"
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_EGRESS
+                  name: uniffy-secret
+            - name: S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: S3_ENDPOINT_URL
+              value: "https://s3.example.com"
+            - name: S3_REGION
+              value: "us-east-1"
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_KEY_EGRESS
+                  name: uniffy-secret
+            - name: S3_USE_SSL
+              value: "true"
+            - name: UNIFFY_BASE_URL
+              value: "https://uniffy.example.com"
+            - name: VALKEY_DATABASE
+              value: "0"
+            - name: VALKEY_HOST
+              value: "uniffy-valkey"
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: VALKEY_PASSWORD_EGRESS
+                  name: uniffy-valkey
+            - name: VALKEY_PORT
+              value: "6379"
+            - name: VALKEY_USERNAME
+              value: "uniffy-egress"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+
+---
+# Source: uniffy/templates/workers/media.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uniffy-worker-media
+  labels:
+    app.kubernetes.io/component: worker-media
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: worker-media
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: worker-media
+        app.kubernetes.io/instance: uniffy
+        app.kubernetes.io/name: uniffy
+        app.kubernetes.io/part-of: uniffy
+      annotations:
+        checksum/config: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+        checksum/valkey-secret: generated
+    spec:
+      serviceAccountName: uniffy-worker-media
+      automountServiceAccountToken: false
+      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: uniffy
+              app.kubernetes.io/instance: uniffy
+              app.kubernetes.io/component: worker-media
+          matchLabelKeys: [pod-template-hash]
+      containers:
+        - name: worker-media
+          image: ghcr.io/uniffy-io/uniffy-media-worker:0.0.10
+          imagePullPolicy: IfNotPresent
+          args:
+            - python
+            - -m
+            - uniffy
+            - --worker-media
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            limits:
+              cpu: "2"
+              ephemeral-storage: 20Gi
+              memory: 2Gi
+            requests:
+              cpu: "1"
+              ephemeral-storage: 16Gi
+              memory: 1Gi
+          ports:
+            - name: metrics
+              containerPort: 9093
+          startupProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          envFrom:
+            - configMapRef:
+                name: uniffy-config
+          env:
+            - name: ENVIRONMENT
+              value: "production"
+            - name: LOG_FORMAT
+              value: "json"
+            - name: MEDIA_SCRATCH_DIRECTORY
+              value: "/var/lib/uniffy/media"
+            - name: MEDIA_SCRATCH_MAX_BYTES
+              value: "17179869184"
+            - name: MEDIA_WORKER_METRICS_PORT
+              value: "9093"
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_MEDIA
+                  name: uniffy-secret
+            - name: S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: S3_ENDPOINT_URL
+              value: "https://s3.example.com"
+            - name: S3_REGION
+              value: "us-east-1"
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_KEY_MEDIA
+                  name: uniffy-secret
+            - name: S3_USE_SSL
+              value: "true"
+            - name: TMPDIR
+              value: "/var/lib/uniffy/media"
+            - name: UNIFFY_BASE_URL
+              value: "https://uniffy.example.com"
+            - name: VALKEY_DATABASE
+              value: "0"
+            - name: VALKEY_HOST
+              value: "uniffy-valkey"
+            - name: VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: VALKEY_PASSWORD_MEDIA
+                  name: uniffy-valkey
+            - name: VALKEY_PORT
+              value: "6379"
+            - name: VALKEY_USERNAME
+              value: "uniffy-media"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: scratch
+              mountPath: /var/lib/uniffy/media
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: scratch
+          emptyDir:
+            sizeLimit: 16Gi
+
+---
+# Source: uniffy/templates/valkey/valkey.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: uniffy-valkey
+  labels:
+    app.kubernetes.io/component: valkey
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  replicas: 1
+  serviceName: uniffy-valkey
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: uniffy
+      app.kubernetes.io/instance: uniffy
+      app.kubernetes.io/component: valkey
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: valkey
+        app.kubernetes.io/instance: uniffy
+        app.kubernetes.io/name: uniffy
+        app.kubernetes.io/part-of: uniffy
+      annotations:
+        checksum/config: c070dcf686554fcd7eafcbf545c999dff128b57561a2cbcf25e5c862c7c3ca4b
+        checksum/livekit-secret: generated
+        checksum/valkey-secret: generated
+    spec:
+      serviceAccountName: uniffy-valkey
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+        # Without it, every start walks through all files of the volume.
+        fsGroupChangePolicy: OnRootMismatch
+      
+      initContainers:
+        - name: users
+          image: docker.io/valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
+          imagePullPolicy: IfNotPresent
+          command: [sh, -euc]
+          args:
+            - |
+              umask 077
+              hash() { printf %s "$1" | sha256sum | cut -d' ' -f1; }
+              {
+                echo "user default off resetkeys resetchannels -@all"
+                echo "user probe on nopass resetkeys resetchannels -@all +ping"
+                test -n "$PASSWORD_0"
+                echo "user uniffy-api on #$(hash "$PASSWORD_0") $(cat /config/uniffy-api.rules)"
+                test -n "$PASSWORD_1"
+                echo "user uniffy-core on #$(hash "$PASSWORD_1") $(cat /config/uniffy-core.rules)"
+                test -n "$PASSWORD_2"
+                echo "user uniffy-egress on #$(hash "$PASSWORD_2") $(cat /config/uniffy-egress.rules)"
+                test -n "$PASSWORD_3"
+                echo "user uniffy-media on #$(hash "$PASSWORD_3") $(cat /config/uniffy-media.rules)"
+                test -n "$PASSWORD_4"
+                echo "user livekit on #$(hash "$PASSWORD_4") $(cat /config/livekit.rules)"
+              } > /run/valkey/users.acl
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          env:
+            - name: PASSWORD_0
+              valueFrom:
+                secretKeyRef:
+                  name: uniffy-valkey
+                  key: VALKEY_PASSWORD_API
+            - name: PASSWORD_1
+              valueFrom:
+                secretKeyRef:
+                  name: uniffy-valkey
+                  key: VALKEY_PASSWORD_CORE
+            - name: PASSWORD_2
+              valueFrom:
+                secretKeyRef:
+                  name: uniffy-valkey
+                  key: VALKEY_PASSWORD_EGRESS
+            - name: PASSWORD_3
+              valueFrom:
+                secretKeyRef:
+                  name: uniffy-valkey
+                  key: VALKEY_PASSWORD_MEDIA
+            - name: PASSWORD_4
+              valueFrom:
+                secretKeyRef:
+                  name: uniffy-livekit
+                  key: LIVEKIT_VALKEY_PASSWORD
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: users
+              mountPath: /run/valkey
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
+          imagePullPolicy: IfNotPresent
+          command: [valkey-server, /config/valkey.conf]
+          args:
+            - --aclfile
+            - /run/valkey/users.acl
+            - --dir
+            - /data
+            - --port
+            - "6379"
+            # The append only file covers persistence. No snapshots next to it.
+            - --save
+            - ""
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          ports:
+            - name: valkey
+              containerPort: 6379
+          readinessProbe:
+            exec:
+              command: [sh, -c, "test \"$(valkey-cli --no-auth-warning --user probe --pass probe ping)\" = PONG"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # Loading a large file answers no ping yet, but the port is open.
+          livenessProbe:
+            tcpSocket: { port: valkey }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: users
+              mountPath: /run/valkey
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          configMap:
+            name: uniffy-valkey
+        - name: users
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+  volumeClaimTemplates:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: uniffy
+          app.kubernetes.io/instance: uniffy
+          app.kubernetes.io/component: valkey
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 5Gi
+
+---
+# Source: uniffy/templates/migrate/job.yaml
+# A Job cannot change, so every image or setting gets a Job of its own name.
+# This is no Helm hook: GitOps tools and plain installs then treat it alike.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: uniffy-migrate-cc2075c7
+  labels:
+    app.kubernetes.io/component: migrate
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: migrate
+        app.kubernetes.io/instance: uniffy
+        app.kubernetes.io/name: uniffy
+        app.kubernetes.io/part-of: uniffy
+      annotations:
+        checksum/config: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: uniffy-migrate
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/uniffy-io/uniffy:0.0.10
+          imagePullPolicy: IfNotPresent
+          args: [python, -m, uniffy, --migrate]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 384Mi
+          envFrom:
+            - configMapRef:
+                name: uniffy-config
+          env:
+            - name: APP_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: APP_MASTER_KEY
+                  name: uniffy-secret
+            - name: ENVIRONMENT
+              value: "production"
+            - name: INITIAL_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: INITIAL_ADMIN_PASSWORD
+                  name: uniffy-secret
+                  optional: true
+            - name: INITIAL_PLATFORM_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: INITIAL_PLATFORM_ADMIN_PASSWORD
+                  name: uniffy-secret
+                  optional: true
+            - name: LOG_FORMAT
+              value: "json"
+            - name: MEILISEARCH_INDEX_NAME
+              value: "uniffy"
+            - name: MEILISEARCH_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: MEILISEARCH_MASTER_KEY
+                  name: uniffy-secret
+            - name: MEILISEARCH_URL
+              value: "http://meilisearch.search.svc:7700"
+            - name: PGSSLMODE
+              value: "verify-full"
+            - name: PGSSLROOTCERT
+              value: "/etc/ssl/certs/ca-certificates.crt"
+            - name: POSTGRES_DB
+              value: "uniffy"
+            - name: POSTGRES_HOST
+              value: "postgres.example.com"
+            - name: POSTGRES_MIGRATION_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: POSTGRES_MIGRATION_PASSWORD
+                  name: uniffy-secret
+            - name: POSTGRES_MIGRATION_USER
+              value: "uniffy_owner"
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_ACCESS_KEY_MIGRATE
+                  name: uniffy-secret
+            - name: S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: S3_ENDPOINT_URL
+              value: "https://s3.example.com"
+            - name: S3_REGION
+              value: "us-east-1"
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: S3_SECRET_KEY_MIGRATE
+                  name: uniffy-secret
+            - name: S3_USE_SSL
+              value: "true"
+            - name: UNIFFY_BASE_URL
+              value: "https://uniffy.example.com"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+
+---
+# Source: uniffy/templates/routing/httproute.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: uniffy
+  labels:
+    app.kubernetes.io/component: route
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateways
+      sectionName: https
+  hostnames: ["uniffy.example.com"]
+  # Agent answers and live events stream for as long as they need, so no rule
+  # to the API has a request timeout.
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /api/realtime }
+      timeouts: { request: 0s }
+      backendRefs:
+        - name: uniffy-backend
+          port: 80
+    - matches:
+        - path: { type: PathPrefix, value: /api }
+        - path: { type: Exact, value: /healthz }
+      timeouts: { request: 0s }
+      backendRefs:
+        - name: uniffy-backend
+          port: 8080
+    - matches:
+        - path: { type: PathPrefix, value: /livekit }
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path: { type: ReplacePrefixMatch, replacePrefixMatch: / }
+      timeouts: { request: 0s }
+      backendRefs:
+        - name: uniffy-livekit
+          port: 7880
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
+        - name: uniffy-frontend
+          port: 80
+
+---
+# Source: uniffy/templates/routing/tlsroute.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: uniffy-calls
+  labels:
+    app.kubernetes.io/component: route
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+    app.kubernetes.io/version: 0.0.10
+    helm.sh/chart: uniffy-0.1.0
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateways
+      sectionName: turn
+  hostnames: ["turn.example.com"]
+  rules:
+    - backendRefs:
+        - name: uniffy-livekit
+          port: 3478
+---
+# Source: uniffy/templates/tests/services.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: uniffy-test
+  labels:
+    app.kubernetes.io/component: test
+    app.kubernetes.io/instance: uniffy
+    app.kubernetes.io/name: uniffy
+    app.kubernetes.io/part-of: uniffy
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test
+      image: ghcr.io/uniffy-io/uniffy:0.0.10
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests: { cpu: 10m, memory: 32Mi }
+        limits: { memory: 128Mi }
+      env:
+        - name: BACKEND
+          value: uniffy-backend
+        - name: LIVEKIT
+          value: http://uniffy-livekit:7880
+        - name: CALLS
+          value: "calls.example.com:443"
+        - name: FRONTEND
+          value: uniffy-frontend
+      command: [python, -c]
+      args:
+        - |
+          import json, os, socket, time, urllib.request
+
+          def get(url):
+              # Some clusters need a moment until the network rules know a new pod.
+              for attempt in range(10):
+                  try:
+                      with urllib.request.urlopen(url, timeout=10) as response:
+                          return response.read()
+                  except OSError:
+                      if attempt == 9:
+                          raise
+                      time.sleep(1)
+
+          backend, frontend = os.environ["BACKEND"], os.environ["FRONTEND"]
+          health = json.loads(get(f"http://{backend}/healthz"))
+          print("API:", health)
+          assert health["status"] == "ok"
+          # Anything else means live edits are not accepted.
+          assert health["realtime_buffer"] in ("enabled", "unknown"), health["realtime_buffer"]
+
+          get(f"http://{frontend}/healthz")
+          print("Browser app: ok")
+
+          if "LIVEKIT" in os.environ:
+              get(os.environ["LIVEKIT"])
+              print("LiveKit: ok")
+
+          # A STUN request, which the relay of LiveKit answers without a login. No answer is
+          # no failure, because some routers do not send traffic for their own address back.
+          if "CALLS" in os.environ:
+              host, port = os.environ["CALLS"].rsplit(":", 1)
+              try:
+                  with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as conn:
+                      conn.settimeout(3)
+                      conn.connect((host, int(port)))
+                      conn.send(bytes.fromhex("000100002112a442") + os.urandom(12))
+                      assert conn.recv(500)[:2] == b"\x01\x01"
+                  print(f"Calls at {host}:{port}/udp: ok")
+              except (OSError, AssertionError):
+                  print(f"Calls at {host}:{port}/udp: NO ANSWER. Check the DNS record and the open port.")
+                  print("Behind a router without NAT loopback this is normal from inside the cluster.")
+
+          # HTTP/2 without TLS: the server answers the client preface with a SETTINGS frame.
+          with socket.create_connection((backend, 8080), 10) as conn:
+              conn.sendall(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" + b"\x00\x00\x00\x04\x00\x00\x00\x00\x00")
+              frame = conn.recv(9)
+          assert len(frame) == 9 and frame[3] == 4, frame
+          print("HTTP/2 to the API: ok")
+

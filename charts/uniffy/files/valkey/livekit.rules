@@ -1,0 +1,1 @@
+resetkeys resetchannels db=1 ~* &*|* -@all +@read +@write +@pubsub +@transaction +@scripting +@connection -@dangerous -pubsub -function -script|flush -script|kill

@@ -1,0 +1,14 @@
+{{- $components := list "backend" "worker-core" "worker-egress" "worker-media" "frontend" }}
+{{- if include "uniffy.livekit.enabled" . }}{{ $components = append $components "livekit" }}{{ end }}
+{{- range $component := $components }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "uniffy.fullname" $ }}-{{ $component }}
+  labels: {{- include "uniffy.labels" (dict "root" $ "component" $component) | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "uniffy.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+{{- end }}

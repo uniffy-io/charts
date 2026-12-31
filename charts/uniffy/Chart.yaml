@@ -1,0 +1,21 @@
+apiVersion: v2
+name: uniffy
+description: Notes, chat, calls, files, projects and calendar in one private workspace.
+type: application
+version: 0.1.0
+# Release of the Uniffy images this chart runs.
+appVersion: "0.0.10"
+kubeVersion: ">=1.30.0-0"
+home: https://uniffy.io
+icon: https://uniffy.io/web-app-manifest-512x512.png
+sources:
+  - https://github.com/uniffy-io/charts
+  - https://github.com/uniffy-io/uniffy
+keywords:
+  - collaboration
+  - notes
+  - chat
+  - calendar
+maintainers:
+  - name: Uniffy
+    url: https://github.com/uniffy-io

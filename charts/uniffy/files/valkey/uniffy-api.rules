@@ -1,0 +1,1 @@
+resetkeys resetchannels db=0 ~* &[a-z]* &realtime:doc:* &realtime:perm:* &realtime:defaults:* &auth:revoke:* &auth:revoke_sid:* &auth:revoke_org:* &org_deks:invalidate:* &integration_connections:invalidate:* &provider_keys:invalidate:* +@all -@dangerous +info +config|get

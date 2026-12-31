@@ -1,0 +1,16 @@
+{{- include "uniffy.deployment" (dict
+  "root" .
+  "component" "worker-core"
+  "workload" .Values.workerCore
+  "process" "core"
+  "image" "backend"
+  "uid" 10001
+  "command" (list "python" "-m" "uniffy" "--worker-core")
+  "port" 9091
+  "portName" "metrics"
+  "probe" "/metrics"
+  "grace" 30
+  "waitForSchema" true
+  "tmpSize" "1Gi"
+  "env" (dict "CORE_WORKER_METRICS_PORT" 9091)
+) }}

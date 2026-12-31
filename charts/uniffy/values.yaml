@@ -1,0 +1,490 @@
+# Public host name of the app. Links, cookies and the allowed origin follow from it.
+hostname: ""
+# Only needed when the public address is not https://<hostname>.
+publicUrl: ""
+
+# Secret in the release namespace with the credentials the chart cannot generate.
+# The README lists its keys.
+existingSecret: uniffy-secret
+
+nameOverride: ""
+fullnameOverride: ""
+
+global:
+  # Replaces the registry and path of every image, as in registry.internal/uniffy.
+  imageRegistry: ""
+  imagePullSecrets: []
+  # Added to every object.
+  labels: {}
+  # Added to every pod. A workload can override single keys.
+  podAnnotations: {}
+  # Used by every workload that does not set its own.
+  nodeSelector: {}
+  tolerations: []
+
+image:
+  registry: ghcr.io/uniffy-io
+  # Empty uses the appVersion of the chart. All images must come from one release.
+  tag: ""
+  pullPolicy: IfNotPresent
+  # A digest wins over the tag.
+  digests:
+    backend: ""
+    media: ""
+    frontend: ""
+
+# PostgreSQL, object storage and Meilisearch can run inside this release. Their defaults
+# suit about two organizations with 20 people together, on one server with 4 processors
+# and 8 GB of memory. Bring your own for everything larger.
+
+# All permanent data except files.
+postgres:
+  # true runs one PostgreSQL pod, without failover and without backups. false uses
+  # the server under "external".
+  enabled: false
+  image:
+    registry: docker.io/library
+    name: postgres
+    # An Alpine image of PostgreSQL 18. The pod runs as user 70, which only those have.
+    tag: 18.7-alpine
+    digest: sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+  # Secret with POSTGRES_MIGRATION_PASSWORD, POSTGRES_PASSWORD_API, _CORE and _EGRESS.
+  # Empty generates one. Bring your own in the same cases as for Valkey.
+  existingSecret: ""
+  # Written to postgresql.conf.
+  config:
+    # Up to 100 for each pod of the API, core and egress, and some to spare.
+    max_connections: 400
+    shared_buffers: 256MB
+    effective_cache_size: 1GB
+    work_mem: 8MB
+    # For SSDs. Use 4 on spinning disks.
+    random_page_cost: 1.1
+  persistence:
+    size: 10Gi
+    # Empty uses the default class of the cluster.
+    storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 2Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  priorityClassName: ""
+  # PostgreSQL 18 that you run.
+  external:
+    host: ""
+    port: 5432
+    database: uniffy
+    # separate: one user per process, named uniffy_owner, uniffy_api, uniffy_core
+    # and uniffy_egress. shared: every process signs in as "username".
+    credentials: separate
+    username: uniffy
+    tls:
+      # disable, prefer, require, verify-ca or verify-full
+      mode: verify-full
+      # Secret with the CA certificate. Empty trusts public certificate authorities.
+      caSecret:
+        name: ""
+        key: ca.crt
+
+# Uploaded files, their versions, previews and playback copies.
+storage:
+  # true runs one RustFS pod with one volume, without a second copy of the files.
+  # false uses the S3 compatible storage under "external".
+  enabled: false
+  image:
+    registry: docker.io/rustfs
+    name: rustfs
+    # Older versions do not enforce the rights of the logins in every case.
+    tag: 1.1.0
+    digest: sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
+  # Secret with S3_SECRET_KEY_API, _CORE, _EGRESS, _MEDIA and _MIGRATE. Empty
+  # generates one.
+  existingSecret: ""
+  # Environment variables of RustFS.
+  config:
+    RUSTFS_OBS_LOGGER_LEVEL: warn
+  persistence:
+    # Everything people upload has to fit.
+    size: 50Gi
+    storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  priorityClassName: ""
+  # S3 compatible object storage that you run.
+  external:
+    # With scheme, as in https://s3.eu-central-1.amazonaws.com
+    endpoint: ""
+    region: us-east-1
+    bucket: uniffy-files
+    # separate: one key pair per process. shared: one key pair for all of them.
+    credentials: separate
+    tls:
+      caSecret:
+        name: ""
+        key: ca.crt
+
+# Search index. Uniffy can build it again from PostgreSQL.
+search:
+  # true runs one Meilisearch pod. false uses the server under "external".
+  enabled: false
+  image:
+    registry: docker.io/getmeili
+    name: meilisearch
+    tag: v1.60.2
+    digest: sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
+  # Secret with MEILISEARCH_MASTER_KEY and MEILISEARCH_API_KEY. Empty generates one.
+  existingSecret: ""
+  # Environment variables of Meilisearch.
+  config:
+    # Without these two it plans with the memory and the processors of the whole node.
+    MEILI_MAX_INDEXING_MEMORY: 512MiB
+    MEILI_MAX_INDEXING_THREADS: 2
+    MEILI_LOG_LEVEL: WARN
+  persistence:
+    size: 5Gi
+    storageClass: ""
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1536Mi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  priorityClassName: ""
+  # Meilisearch that you run.
+  external:
+    # With scheme, as in http://meilisearch.search.svc:7700
+    url: ""
+    indexName: uniffy
+
+# Queue, live events, caches and the live edits that are not saved yet.
+valkey:
+  # false uses the instance under "external".
+  enabled: true
+  image:
+    registry: docker.io/valkey
+    name: valkey
+    # The user rules need 9.1 or newer.
+    tag: 9.2.2-alpine
+    digest: sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
+  # Secret with VALKEY_PASSWORD_API, _CORE, _EGRESS and _MEDIA. Empty generates one.
+  # Bring your own when a tool renders the chart without the cluster, as Argo CD does.
+  existingSecret: ""
+  # Written to valkey.conf. An allkeys policy would drop unsaved edits and is refused.
+  config:
+    maxmemory: 640mb
+    maxmemory-policy: noeviction
+    appendonly: "yes"
+    appendfsync: everysec
+  persistence:
+    size: 5Gi
+    # Empty uses the default class of the cluster.
+    storageClass: ""
+  # More users, for example for a metrics exporter. Their passwords come from the
+  # Secret of the app:
+  #   - name: exporter
+  #     rules: "resetkeys resetchannels -@all +ping +info +acl|log"
+  #     passwordKey: VALKEY_PASSWORD_EXPORTER
+  extraUsers: []
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  priorityClassName: ""
+  external:
+    host: ""
+    port: 6379
+    database: 0
+    # separate: one user per process, named uniffy-api, uniffy-core, uniffy-egress
+    # and uniffy-media. shared: every process signs in as "username".
+    credentials: separate
+    # Empty signs in as the default user.
+    username: ""
+    # For the LiveKit of this chart. "separate" signs it in as the user livekit.
+    livekitDatabase: 1
+
+# Audio and video calls. LiveKit then runs next to the app and shares its Valkey,
+# with a database, a user and generated passwords of its own.
+calls:
+  enabled: false
+  # Name under which browsers reach audio and video. Its DNS record points at the
+  # Service <release>-livekit-media. Empty uses "hostname", which is right when the app
+  # and calls share one public address.
+  hostname: ""
+  # That Service. It works next to any Gateway.
+  media:
+    # LoadBalancer, NodePort, or ClusterIP for a UDPRoute of your own.
+    type: LoadBalancer
+    # The one port to open. With NodePort, pick one from the node port range.
+    udpPort: 443
+    # Second way in for networks that block UDP. Use 443 if calls have an address of
+    # their own. null opens no TCP port.
+    tcpPort: null
+    # For the settings of your load balancer.
+    annotations: {}
+    # Fixed IPv4 address that leads to the Service. Browsers then talk to LiveKit
+    # without its relay and without a name. Only for one replica, and it breaks when
+    # the address changes. Leave it empty if you are not sure.
+    externalIP: ""
+  # Second way in for networks that allow nothing but HTTPS. Needs a DNS record and
+  # a TLS listener for this name on your Gateway, and opens no new port.
+  tls:
+    # As in turn.example.com
+    hostname: ""
+    # Listener on the Gateway, for example turn
+    sectionName: ""
+  turn:
+    # TURN server that you run, instead of the relay of LiveKit. It reaches LiveKit on
+    # 7882/udp inside the cluster. Nothing under "media" applies then.
+    urls: []
+  # LiveKit address for browsers. A path is routed to LiveKit. A server on its own
+  # domain takes the full address, as in wss://livekit.example.com
+  publicUrl: /livekit
+
+# Media server of the calls. Runs only with calls.enabled.
+livekit:
+  # false uses the server under "external".
+  enabled: true
+  image:
+    registry: docker.io/livekit
+    name: livekit-server
+    tag: v1.14.1
+    digest: sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c
+  # Secret with LIVEKIT_API_SECRET and LIVEKIT_VALKEY_PASSWORD. Empty generates one.
+  # Bring your own in the same cases as for Valkey.
+  existingSecret: ""
+  # More settings for livekit.yaml, for example room: { max_participants: 50 }
+  config: {}
+  # Pod network of the cluster, as in 10.42.0.0/16. LiveKit may then relay to its other
+  # pods. You need it for more than one replica, and updates no longer interrupt calls.
+  # Only the network rules keep people in a call away from other pods then.
+  podCIDRs: []
+  # The keys below are explained at the workloads further down.
+  replicas: 1
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits: { memory: 2Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+  # null waits up to one hour for calls to end. While only one pod can run at a time it
+  # is 10 seconds, see podCIDRs.
+  terminationGracePeriodSeconds: null
+  external:
+    # Address for the API and the core worker, as in http://livekit.livekit.svc:7880
+    url: ""
+    # Name of the key. Its secret is LIVEKIT_API_SECRET in the Secret of the app.
+    apiKey: ""
+    # Where calls.publicUrl is routed to, if it is a path.
+    service:
+      name: ""
+      # Empty uses the release namespace.
+      namespace: ""
+      port: 7880
+
+# Routes on a Gateway that you run. Its listener ends TLS.
+gateway:
+  enabled: true
+  parentRef:
+    name: ""
+    # Empty uses the release namespace.
+    namespace: ""
+    sectionName: ""
+
+# Networks that may reach the platform operator API. Empty allows everyone.
+# Needs Envoy Gateway.
+operatorApi:
+  allowedCIDRs: []
+
+# Application settings, written as they are. Values are strings.
+# https://uniffy.io/docs/deployment/configure/
+config: {}
+#   ALLOW_PUBLIC_REGISTRATION: "false"
+#   ALLOW_ORG_CREATION: "operators_only"
+#   TRUSTED_PROXY_HOPS: "1"
+#   INITIAL_ADMIN_EMAIL: "admin@example.com"
+#   SMTP_HOST: "smtp.example.com"
+#   SMTP_USERNAME: "uniffy"
+
+# Single keys of your own Secrets, only for the processes you name.
+# Processes: api, core, egress, media, migrate
+configSecrets: []
+#   - name: proxy-credentials
+#     keys: [HTTPS_PROXY]
+#     processes: [egress]
+
+# Every workload below takes the same keys:
+#   replicas                       null leaves the number to an autoscaler
+#   resources, podLabels, podAnnotations
+#   nodeSelector, tolerations, affinity, topologySpreadConstraints, priorityClassName
+#   terminationGracePeriodSeconds  null follows the drain time in "config"
+#   env                            settings for this workload only, wins over "config"
+
+backend:
+  replicas: 1
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 2Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+  terminationGracePeriodSeconds: null
+  env: {}
+
+workerCore:
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { memory: 1Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+  terminationGracePeriodSeconds: null
+  env: {}
+
+workerEgress:
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { memory: 1Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+  terminationGracePeriodSeconds: null
+  env: {}
+
+workerMedia:
+  replicas: 1
+  # Disk for conversions, per pod. Two encodes with the default limits need 9 GiB.
+  # Raise the ephemeral storage below together with it.
+  scratchSizeGiB: 16
+  resources:
+    requests: { cpu: "1", memory: 1Gi, ephemeral-storage: 16Gi }
+    limits: { cpu: "2", memory: 2Gi, ephemeral-storage: 20Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+  terminationGracePeriodSeconds: null
+  env: {}
+
+frontend:
+  replicas: 1
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 128Mi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  topologySpreadConstraints: []
+  priorityClassName: ""
+  terminationGracePeriodSeconds: null
+
+# One Job per change of image or settings. It owns the schema, the search settings
+# and the first organization. The API, core and egress wait until it is done.
+migrate:
+  waitSeconds: 600
+  resources:
+    requests: { cpu: 100m, memory: 384Mi }
+    limits: { memory: 1Gi }
+  podLabels: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  priorityClassName: ""
+  env: {}
+
+# Everything not listed here is blocked, in and out. Your network plugin must
+# enforce NetworkPolicy. An empty list of peers allows any address on that port,
+# so fill them in. Peers use the NetworkPolicy format, ports are those of the pod
+# or host behind the address.
+networkPolicy:
+  enabled: true
+  dns:
+    peers:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+  # Who may call the API and the browser app.
+  gateway:
+    peers: []
+  # Who may read metrics.
+  monitoring:
+    peers: []
+  # Who may send audio and video to LiveKit. Leave it empty while browsers do. With
+  # calls.turn.urls that is your TURN server, with a UDPRoute your Gateway.
+  callMedia:
+    peers: []
+  # The next five are only used while "enabled" of that component is false. A port of
+  # null takes the one from its address.
+  externalPostgres:
+    peers: []
+    port: null
+  externalStorage:
+    peers: []
+    port: null
+  externalSearch:
+    peers: []
+    port: null
+  externalLivekit:
+    peers: []
+    port: null
+  externalValkey:
+    peers: []
+    port: null
+  # More egress rules for one process, in the NetworkPolicy format.
+  extraEgress:
+    api: []
+    core: []
+    egress: []
+    media: []
+    migrate: []
+    livekit: []
+
+serviceMonitor:
+  enabled: false
+  # Empty uses the release namespace.
+  namespace: ""
+  # Labels your Prometheus selects by.
+  labels: {}
+  interval: 30s

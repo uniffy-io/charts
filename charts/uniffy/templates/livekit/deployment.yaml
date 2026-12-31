@@ -1,0 +1,115 @@
+{{- if include "uniffy.livekit.enabled" . }}
+{{- $workload := .Values.livekit }}
+{{- $many := include "uniffy.livekit.manyPods" . }}
+{{- $name := printf "%s-livekit" (include "uniffy.fullname" .) }}
+{{- $scope := dict "root" . "component" "livekit" "workload" $workload }}
+{{- $own := (include "uniffy.secretChecksums" (dict "root" . "secrets" (list "livekit")) | fromYaml) }}
+{{- $image := $workload.image }}
+{{- $ports := include "uniffy.livekit.mediaPorts" . | fromYamlArray }}
+{{- $low := false }}
+{{- $tcp := 0 }}
+{{- range $ports }}
+{{- if lt (int .target) 1024 }}{{ $low = true }}{{ end }}
+{{- if eq .protocol "TCP" }}{{ $tcp = int .target }}{{ end }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "uniffy.labels" $scope | nindent 4 }}
+spec:
+  {{- if not (kindIs "invalid" $workload.replicas) }}
+  replicas: {{ $workload.replicas }}
+  {{- end }}
+  strategy:
+    type: RollingUpdate
+    {{- if $many }}
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+    {{- else }}
+    # A pod cannot pass on calls of another one, so the old one goes first.
+    rollingUpdate: { maxSurge: 0, maxUnavailable: 1 }
+    {{- end }}
+  selector:
+    matchLabels: {{- include "uniffy.selectorLabels" $scope | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "uniffy.podLabels" $scope | nindent 8 }}
+      annotations: {{- include "uniffy.podAnnotations" (merge (dict "own" $own) $scope) | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # LiveKit takes no new calls after the stop signal and ends with the last one.
+      terminationGracePeriodSeconds: {{ default (ternary 3600 10 (eq $many "true")) $workload.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "uniffy.podSecurity" (dict "uid" 10001 "gid" 10001) | nindent 8 }}
+        {{- if $low }}
+        # LiveKit tells browsers the port it listens on, so it must listen on the
+        # public one. This lets it do that without root.
+        sysctls:
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "0"
+        {{- end }}
+      {{- with include "uniffy.scheduling" $scope | trim }}
+      {{- . | nindent 6 }}
+      {{- end }}
+      topologySpreadConstraints: {{- include "uniffy.topologySpread" $scope | nindent 8 }}
+      containers:
+        - name: livekit
+          image: {{ include "uniffy.image" (dict "root" . "registry" $image.registry "name" $image.name "tag" $image.tag "digest" $image.digest) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {{- include "uniffy.containerSecurity" . | nindent 12 }}
+          resources: {{- toYaml $workload.resources | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 7880
+            - name: metrics
+              containerPort: 6789
+            {{- range $ports }}
+            - name: {{ .name }}
+              protocol: {{ .protocol }}
+              containerPort: {{ .target }}
+            {{- end }}
+            {{- if and (include "uniffy.livekit.tls" .) (not (has 3478 (list $tcp))) }}
+            - name: turn
+              containerPort: 3478
+            {{- end }}
+          startupProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          env:
+            - name: LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "uniffy.livekit.secret" . }}
+                  key: LIVEKIT_API_SECRET
+            - name: LIVEKIT_KEYS
+              value: "{{ include "uniffy.livekit.apiKey" . }}: $(LIVEKIT_API_SECRET)"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: {{- include "uniffy.livekit.valkeyPassword" . | nindent 18 }}
+            # The address LiveKit offers for audio and video. Left empty, it would
+            # ask a public STUN server.
+            - name: NODE_IP
+              {{- if eq (include "uniffy.livekit.mode" .) "direct" }}
+              value: {{ .Values.calls.media.externalIP | quote }}
+              {{- else }}
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+              {{- end }}
+            - name: LIVEKIT_CONFIG
+              value: | {{- include "uniffy.livekit.config" . | nindent 16 }}
+{{- end }}

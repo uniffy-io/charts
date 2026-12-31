@@ -1,0 +1,89 @@
+{{- $scope := dict "root" . "component" "test" "workload" (dict "podLabels" dict "podAnnotations" dict "nodeSelector" dict "tolerations" list) -}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "uniffy.fullname" . }}-test
+  labels: {{- include "uniffy.podLabels" $scope | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext: {{- include "uniffy.podSecurity" (dict "uid" 10001 "gid" 10001) | nindent 4 }}
+  {{- with include "uniffy.scheduling" $scope | trim }}
+  {{- . | nindent 2 }}
+  {{- end }}
+  containers:
+    - name: test
+      image: {{ include "uniffy.appImage" (dict "root" . "image" "backend") }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      securityContext: {{- include "uniffy.containerSecurity" . | nindent 8 }}
+      resources:
+        requests: { cpu: 10m, memory: 32Mi }
+        limits: { memory: 128Mi }
+      env:
+        - name: BACKEND
+          value: {{ include "uniffy.fullname" . }}-backend
+        {{- if include "uniffy.livekit.enabled" . }}
+        - name: LIVEKIT
+          value: {{ include "uniffy.livekit.url" . }}
+        {{- end }}
+        {{- if eq (include "uniffy.livekit.mode" .) "relay" }}
+        - name: CALLS
+          value: "{{ include "uniffy.livekit.hostname" . }}:{{ .Values.calls.media.udpPort }}"
+        {{- end }}
+        - name: FRONTEND
+          value: {{ include "uniffy.fullname" . }}-frontend
+      command: [python, -c]
+      args:
+        - |
+          import json, os, socket, time, urllib.request
+
+          def get(url):
+              # Some clusters need a moment until the network rules know a new pod.
+              for attempt in range(10):
+                  try:
+                      with urllib.request.urlopen(url, timeout=10) as response:
+                          return response.read()
+                  except OSError:
+                      if attempt == 9:
+                          raise
+                      time.sleep(1)
+
+          backend, frontend = os.environ["BACKEND"], os.environ["FRONTEND"]
+          health = json.loads(get(f"http://{backend}/healthz"))
+          print("API:", health)
+          assert health["status"] == "ok"
+          # Anything else means live edits are not accepted.
+          assert health["realtime_buffer"] in ("enabled", "unknown"), health["realtime_buffer"]
+
+          get(f"http://{frontend}/healthz")
+          print("Browser app: ok")
+
+          if "LIVEKIT" in os.environ:
+              get(os.environ["LIVEKIT"])
+              print("LiveKit: ok")
+
+          # A STUN request, which the relay of LiveKit answers without a login. No answer is
+          # no failure, because some routers do not send traffic for their own address back.
+          if "CALLS" in os.environ:
+              host, port = os.environ["CALLS"].rsplit(":", 1)
+              try:
+                  with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as conn:
+                      conn.settimeout(3)
+                      conn.connect((host, int(port)))
+                      conn.send(bytes.fromhex("000100002112a442") + os.urandom(12))
+                      assert conn.recv(500)[:2] == b"\x01\x01"
+                  print(f"Calls at {host}:{port}/udp: ok")
+              except (OSError, AssertionError):
+                  print(f"Calls at {host}:{port}/udp: NO ANSWER. Check the DNS record and the open port.")
+                  print("Behind a router without NAT loopback this is normal from inside the cluster.")
+
+          # HTTP/2 without TLS: the server answers the client preface with a SETTINGS frame.
+          with socket.create_connection((backend, 8080), 10) as conn:
+              conn.sendall(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" + b"\x00\x00\x00\x04\x00\x00\x00\x00\x00")
+              frame = conn.recv(9)
+          assert len(frame) == 9 and frame[3] == 4, frame
+          print("HTTP/2 to the API: ok")
