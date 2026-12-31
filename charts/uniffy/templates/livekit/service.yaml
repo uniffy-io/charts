@@ -1,0 +1,46 @@
+{{- if include "uniffy.livekit.enabled" . }}
+{{- $scope := dict "root" . "component" "livekit" }}
+{{- $media := .Values.calls.media }}
+{{- $mode := include "uniffy.livekit.mode" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "uniffy.fullname" . }}-livekit
+  labels: {{- include "uniffy.labels" $scope | nindent 4 }}
+spec:
+  selector: {{- include "uniffy.selectorLabels" $scope | nindent 4 }}
+  ports:
+    - name: http
+      port: 7880
+      targetPort: http
+    - name: metrics
+      port: 6789
+      targetPort: metrics
+    {{- if include "uniffy.livekit.tls" . }}
+    - name: turn
+      port: 3478
+      targetPort: 3478
+    {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "uniffy.fullname" . }}-livekit-media
+  labels: {{- include "uniffy.labels" $scope | nindent 4 }}
+  {{- with $media.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ ternary "ClusterIP" $media.type (eq $mode "external") }}
+  selector: {{- include "uniffy.selectorLabels" $scope | nindent 4 }}
+  ports:
+    {{- range include "uniffy.livekit.mediaPorts" . | fromYamlArray }}
+    - name: {{ .name }}
+      protocol: {{ .protocol }}
+      port: {{ .port }}
+      targetPort: {{ .name }}
+      {{- if and (ne $mode "external") (eq $media.type "NodePort") }}
+      nodePort: {{ .port }}
+      {{- end }}
+    {{- end }}
+{{- end }}

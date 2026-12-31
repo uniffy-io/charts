@@ -1,0 +1,30 @@
+# Stores that offer one login each. Valkey, LiveKit and the routes are your own.
+publicUrl: http://uniffy.internal:8080
+postgres:
+  external:
+    host: 192.0.2.10
+    credentials: shared
+    username: app
+    tls: { mode: disable }
+storage:
+  external:
+    endpoint: http://192.0.2.11:9000
+    credentials: shared
+search:
+  external:
+    url: http://192.0.2.12:7700
+valkey:
+  enabled: false
+  external: { host: 192.0.2.13, port: 6380, credentials: shared }
+calls:
+  enabled: true
+livekit:
+  enabled: false
+  external: { url: "http://livekit.media.svc", apiKey: team }
+networkPolicy:
+  externalLivekit:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: media } } }]
+    port: 7880
+gateway:
+  enabled: false
+backend: { replicas: null }

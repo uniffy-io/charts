@@ -1,0 +1,68 @@
+{{- if .Values.gateway.enabled }}
+{{- $backend := printf "%s-backend" (include "uniffy.fullname" .) }}
+{{- $livekit := .Values.livekit.external.service }}
+{{- if .Values.livekit.enabled }}
+{{- $livekit = dict "name" (printf "%s-livekit" (include "uniffy.fullname" .)) "namespace" "" "port" 7880 }}
+{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "uniffy.fullname" . }}
+  labels: {{- include "uniffy.labels" (dict "root" . "component" "route") | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.parentRef.name }}
+      {{- with .Values.gateway.parentRef.namespace }}
+      namespace: {{ . }}
+      {{- end }}
+      {{- with .Values.gateway.parentRef.sectionName }}
+      sectionName: {{ . }}
+      {{- end }}
+  hostnames: [{{ .Values.hostname | quote }}]
+  # Agent answers and live events stream for as long as they need, so no rule
+  # to the API has a request timeout.
+  rules:
+    {{- if .Values.operatorApi.allowedCIDRs }}
+    # A path prefix only matches whole path segments, so this one is a pattern.
+    - name: operator-api
+      matches:
+        - path: { type: RegularExpression, value: '/api/superadmin\.v1\..*' }
+      timeouts: { request: 0s }
+      backendRefs:
+        - name: {{ $backend }}
+          port: 8080
+    {{- end }}
+    - matches:
+        - path: { type: PathPrefix, value: /api/realtime }
+      timeouts: { request: 0s }
+      backendRefs:
+        - name: {{ $backend }}
+          port: 80
+    - matches:
+        - path: { type: PathPrefix, value: /api }
+        - path: { type: Exact, value: /healthz }
+      timeouts: { request: 0s }
+      backendRefs:
+        - name: {{ $backend }}
+          port: 8080
+    {{- if and .Values.calls.enabled (hasPrefix "/" .Values.calls.publicUrl) }}
+    - matches:
+        - path: { type: PathPrefix, value: {{ .Values.calls.publicUrl }} }
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path: { type: ReplacePrefixMatch, replacePrefixMatch: / }
+      timeouts: { request: 0s }
+      backendRefs:
+        - name: {{ $livekit.name }}
+          {{- with $livekit.namespace }}
+          namespace: {{ . }}
+          {{- end }}
+          port: {{ $livekit.port }}
+    {{- end }}
+    - matches:
+        - path: { type: PathPrefix, value: / }
+      backendRefs:
+        - name: {{ include "uniffy.fullname" . }}-frontend
+          port: 80
+{{- end }}

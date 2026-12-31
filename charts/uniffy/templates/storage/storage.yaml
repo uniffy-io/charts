@@ -1,0 +1,109 @@
+{{- define "uniffy.storage.pod" -}}
+{{- $root := .root }}
+{{- $workload := .root.Values.storage }}
+initContainers:
+  # Runs at every start, so that logins and rights always match the Secret and the chart.
+  - name: setup
+    image: {{ include "uniffy.storeImage" (dict "root" $root "workload" $workload) }}
+    imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+    command: [sh, -euc]
+    args:
+      - |
+        umask 077
+        # The administrator gets a new password at every start, and nobody needs to know it.
+        head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1 > "$RUSTFS_SECRET_KEY_FILE"
+        RUSTFS_ADDRESS=127.0.0.1:9000 rustfs &
+        until curl -sf -o /dev/null http://127.0.0.1:9000/health/ready; do kill -0 $!; sleep 1; done
+        export RC_HOST_local="http://$RUSTFS_ACCESS_KEY:$(cat "$RUSTFS_SECRET_KEY_FILE")@127.0.0.1:9000"
+        rc --quiet bucket create local/{{ .bucket }}
+        {{- range .users }}
+        test -n "${{ .secretKey }}"
+        rc --quiet admin user add local {{ .name }} "${{ .secretKey }}"
+        rc --quiet admin policy create local {{ .name }} /config/{{ .name }}.json
+        rc --quiet admin policy attach local {{ .name }} --user {{ .name }}
+        {{- end }}
+        kill $!
+        wait $! || true
+    securityContext: {{- include "uniffy.containerSecurity" . | nindent 6 }}
+    resources: {{- toYaml $workload.resources | nindent 6 }}
+    env:
+      - name: HOME
+        value: /tmp
+      {{- .env | nindent 6 }}
+      {{- range .users }}
+      - name: {{ .secretKey }}
+        valueFrom:
+          secretKeyRef:
+            name: {{ include "uniffy.storage.secret" $root }}
+            key: {{ .secretKey }}
+      {{- end }}
+    volumeMounts:
+      - name: config
+        mountPath: /config
+        readOnly: true
+      - name: run
+        mountPath: /run/rustfs
+      - name: tmp
+        mountPath: /tmp
+      - name: data
+        mountPath: /data
+containers:
+  - name: storage
+    image: {{ include "uniffy.storeImage" (dict "root" $root "workload" $workload) }}
+    imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+    command: [rustfs]
+    securityContext: {{- include "uniffy.containerSecurity" . | nindent 6 }}
+    resources: {{- toYaml $workload.resources | nindent 6 }}
+    env: {{- .env | nindent 6 }}
+    ports:
+      - name: storage
+        containerPort: 9000
+    readinessProbe:
+      httpGet: { path: /health/ready, port: storage }
+      periodSeconds: 5
+      timeoutSeconds: 5
+      failureThreshold: 3
+    livenessProbe:
+      httpGet: { path: /health, port: storage }
+      initialDelaySeconds: 10
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 3
+    volumeMounts:
+      - name: run
+        mountPath: /run/rustfs
+        readOnly: true
+      - name: tmp
+        mountPath: /tmp
+      - name: data
+        mountPath: /data
+volumes:
+  - name: config
+    configMap:
+      name: {{ .name }}
+  - name: run
+    emptyDir:
+      medium: Memory
+      sizeLimit: 1Mi
+  - name: tmp
+    emptyDir:
+      sizeLimit: 1Gi
+{{- end }}
+{{- if .Values.storage.enabled }}
+{{- $server := include "uniffy.storage.server" . | fromYaml }}
+{{- $users := list }}
+{{- $files := dict }}
+{{- range $process, $row := (include "uniffy.access" . | fromYaml).processes }}
+{{- if has "storage" $row.stores }}
+{{- $user := printf "uniffy-%s" $process }}
+{{- $users = append $users (dict "name" $user "secretKey" (printf "S3_SECRET_KEY_%s" $row.suffix)) }}
+{{- $_ := set $files (printf "%s.json" $user) ($.Files.Get (printf "files/storage/%s.json" $user)) }}
+{{- end }}
+{{- end }}
+{{- $env := dict }}
+{{- include "uniffy.env.plain" (dict "env" $env "values" .Values.storage.config) }}
+{{- /* RustFS asks the internet for a newer version, unless told otherwise. */}}
+{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "RUSTFS_VOLUMES" "/data" "RUSTFS_REGION" $server.region "RUSTFS_ACCESS_KEY" "uniffy-root" "RUSTFS_SECRET_KEY_FILE" "/run/rustfs/password" "RUSTFS_CHECK_UPDATES" false "RUSTFS_CONSOLE_ENABLE" false "RUSTFS_OBS_LOG_DIRECTORY" "")) }}
+{{- $pod := include "uniffy.storage.pod" (dict "root" . "name" (printf "%s-storage" (include "uniffy.fullname" .)) "bucket" $server.bucket "users" $users "env" (include "uniffy.env.render" $env | trim)) }}
+{{ include "uniffy.store" (dict "root" . "component" "storage" "workload" .Values.storage "port" 9000 "uid" 10001 "gid" 10001 "grace" 60 "files" $files "secrets" (list "storage") "pod" $pod) }}
+{{- end }}

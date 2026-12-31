@@ -8,9 +8,19 @@ No chart is released yet.
 
 Each chart has its own folder in `charts/` and its own version.
 
+| Chart | What it runs |
+|---|---|
+| [uniffy](charts/uniffy/) | The app, its workers, Valkey and LiveKit for calls. For small installations also PostgreSQL, object storage and Meilisearch. You bring a Gateway, and your own data stores for everything larger |
+
 ## Releases
 
+Charts are published to `oci://ghcr.io/uniffy-io/charts`. Each version has [release notes](https://github.com/uniffy-io/charts/releases) with its changes, its images and the command to check its signature.
+
 Releases are immutable. A published version never changes. A fix is always a new version.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the tests and how a release is made.
 
 ## Help
 

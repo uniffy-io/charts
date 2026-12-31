@@ -1,0 +1,91 @@
+Uniffy {{ .Chart.AppVersion }} is installed in {{ .Release.Namespace }}.
+
+Address: {{ include "uniffy.publicUrl" . }}
+
+The API and the workers start when the migrate Job is done:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+{{- $mode := include "uniffy.livekit.mode" . }}
+{{- $calls := printf "%s-livekit-media" (include "uniffy.fullname" .) }}
+{{- if has $mode (list "relay" "direct") }}
+{{- $address := ternary (include "uniffy.livekit.hostname" .) .Values.calls.media.externalIP (eq $mode "relay") }}
+
+Calls: browsers reach audio and video at {{ $address }}.
+{{- if eq $mode "relay" }}
+Its DNS record must lead to the Service {{ $calls }}:
+  kubectl -n {{ .Release.Namespace }} get service {{ $calls }}
+{{- if not .Values.calls.hostname }}
+If that is another address than the one of your Gateway, give calls a name of their
+own in calls.hostname.
+{{- end }}
+{{- end }}
+Open there:
+{{- range include "uniffy.livekit.mediaPorts" . | fromYamlArray }}
+  {{ .port }}/{{ lower .protocol }}
+{{- end }}
+{{- with .Values.calls.tls.hostname }}
+Networks without UDP use {{ . }}. Point its DNS record at your Gateway.
+{{- else }}
+{{- if not .Values.calls.media.tcpPort }}
+People on networks that block UDP cannot join calls. calls.tls.hostname changes that.
+{{- end }}
+{{- end }}
+{{- else if eq $mode "external" }}
+
+Your TURN server must reach the pods behind the Service {{ $calls }}:
+{{- range include "uniffy.livekit.mediaPorts" . | fromYamlArray }}
+  {{ .port }}/{{ lower .protocol }}
+{{- end }}
+{{- else if .Values.calls.enabled }}
+
+Settings for your LiveKit server:
+  webhook.api_key: {{ .Values.livekit.external.apiKey }}
+  webhook.urls:    http://{{ include "uniffy.fullname" . }}-backend.{{ .Release.Namespace }}.svc/internal/webhooks/livekit
+{{- end }}
+{{- if or .Values.postgres.enabled .Values.storage.enabled }}
+
+This release keeps data in pods of its own, without a second copy and without backups.
+That is right for tests and small installations. Create backups yourself:
+{{- if .Values.postgres.enabled }}
+  kubectl -n {{ .Release.Namespace }} exec {{ include "uniffy.fullname" . }}-postgres-0 -c postgres -- pg_dump -Fc uniffy > uniffy.dump
+{{- end }}
+{{- if .Values.storage.enabled }}
+  kubectl -n {{ .Release.Namespace }} exec {{ include "uniffy.fullname" . }}-storage-0 -c storage -- tar -C /data -cf - uniffy-files > uniffy-files.tar
+{{- end }}
+{{- end }}
+{{- $shared := list }}
+{{- if eq (include "uniffy.postgres.server" . | fromYaml).credentials "shared" }}{{ $shared = append $shared "PostgreSQL" }}{{ end }}
+{{- if eq (include "uniffy.storage.server" . | fromYaml).credentials "shared" }}{{ $shared = append $shared "object storage" }}{{ end }}
+{{- if and (not .Values.valkey.enabled) (eq .Values.valkey.external.credentials "shared") }}{{ $shared = append $shared "Valkey" }}{{ end }}
+{{- with $shared }}
+
+WARNING: every process shares one login for {{ join ", " . }}.
+A break in to one process then reaches everything in it.
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+{{- $open := list }}
+{{- range list "gateway" "monitoring" }}
+{{- if not (index $.Values.networkPolicy .).peers }}{{ $open = append $open . }}{{ end }}
+{{- end }}
+{{- if .Values.calls.enabled }}
+{{- if not .Values.livekit.enabled }}
+{{- if not .Values.networkPolicy.externalLivekit.peers }}{{ $open = append $open "externalLivekit" }}{{ end }}
+{{- else if and (eq $mode "external") (not .Values.networkPolicy.callMedia.peers) }}{{ $open = append $open "callMedia" }}
+{{- end }}
+{{- end }}
+{{- if and (not .Values.postgres.enabled) (not .Values.networkPolicy.externalPostgres.peers) }}{{ $open = append $open "externalPostgres" }}{{ end }}
+{{- if and (not .Values.storage.enabled) (not .Values.networkPolicy.externalStorage.peers) }}{{ $open = append $open "externalStorage" }}{{ end }}
+{{- if and (not .Values.search.enabled) (not .Values.networkPolicy.externalSearch.peers) }}{{ $open = append $open "externalSearch" }}{{ end }}
+{{- if and (not .Values.valkey.enabled) (not .Values.networkPolicy.externalValkey.peers) }}{{ $open = append $open "externalValkey" }}{{ end }}
+{{- with $open }}
+
+WARNING: networkPolicy has no peers for {{ join ", " . }}.
+Any address is allowed on those ports.
+{{- end }}
+{{- else }}
+
+WARNING: networkPolicy is off. Every process can reach every address.
+{{- if and (eq (include "uniffy.livekit.mode" .) "relay") .Values.livekit.podCIDRs }}
+With livekit.podCIDRs, people in a call can also reach every pod over UDP.
+{{- end }}
+{{- end }}

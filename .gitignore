@@ -2,3 +2,4 @@
 .env
 *.tgz
 charts/*/charts/
+__pycache__/

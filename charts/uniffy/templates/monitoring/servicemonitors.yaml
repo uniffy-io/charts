@@ -1,0 +1,26 @@
+{{- if .Values.serviceMonitor.enabled }}
+{{- $monitor := .Values.serviceMonitor }}
+{{- $ports := dict "backend" "http" "worker-core" "metrics" "worker-egress" "metrics" "worker-media" "metrics" }}
+{{- if include "uniffy.livekit.enabled" . }}{{ $_ := set $ports "livekit" "metrics" }}{{ end }}
+{{- range $component, $port := $ports }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "uniffy.fullname" $ }}-{{ $component }}
+  {{- with $monitor.namespace }}
+  namespace: {{ . }}
+  {{- end }}
+  labels: {{- toYaml (merge (deepCopy $monitor.labels) (include "uniffy.labels" (dict "root" $ "component" $component) | fromYaml)) | nindent 4 }}
+spec:
+  jobLabel: app.kubernetes.io/component
+  namespaceSelector:
+    matchNames: [{{ $.Release.Namespace }}]
+  selector:
+    matchLabels: {{- include "uniffy.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  endpoints:
+    - port: {{ $port }}
+      path: /metrics
+      interval: {{ $monitor.interval }}
+{{- end }}
+{{- end }}

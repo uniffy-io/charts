@@ -1,0 +1,28 @@
+# Calls by name through the relay inside LiveKit, on two pods, with every way in.
+hostname: uniffy.example.com
+postgres:
+  external:
+    host: postgres.example.com
+storage:
+  external:
+    endpoint: https://s3.example.com
+search:
+  external:
+    url: http://meilisearch.search.svc:7700
+gateway:
+  parentRef: { name: public, namespace: gateways, sectionName: https }
+calls:
+  enabled: true
+  hostname: calls.example.com
+  media:
+    tcpPort: 443
+    annotations: { example.com/address-pool: calls }
+  tls:
+    hostname: turn.example.com
+    sectionName: turn
+livekit:
+  replicas: 2
+  podCIDRs: [10.42.0.0/16]
+networkPolicy:
+  gateway:
+    peers: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: gateways } } }]

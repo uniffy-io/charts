@@ -1,0 +1,102 @@
+# What each process may hold. A container gets the stores and secrets of its own
+# row and nothing else. The suffix ends the Secret keys of that process, as in
+# POSTGRES_PASSWORD_API.
+#
+# Secrets under "always" are required. The other groups apply only while the
+# feature of that name is on, see "uniffy.features" in templates/_env.tpl.
+processes:
+  api:
+    suffix: API
+    stores: [postgres, valkey, storage, search]
+    secrets:
+      always: [APP_MASTER_KEY, JWT_SECRET_KEY]
+      calls: [LIVEKIT_API_SECRET]
+      turn: [TURN_SHARED_SECRET]
+      billing: [STRIPE_WEBHOOK_SECRET]
+  core:
+    suffix: CORE
+    stores: [postgres, valkey, storage, search]
+    secrets:
+      # Core signs the answer links in event mails with the JWT key.
+      always: [APP_MASTER_KEY, JWT_SECRET_KEY]
+      calls: [LIVEKIT_API_SECRET]
+      mail: [SMTP_PASSWORD]
+  egress:
+    suffix: EGRESS
+    stores: [postgres, valkey, storage, search]
+    secrets:
+      always: [APP_MASTER_KEY]
+      billing: [STRIPE_API_KEY]
+      googleCalendar: [GOOGLE_CALENDAR_CLIENT_SECRET]
+      microsoftCalendar: [MICROSOFT_CALENDAR_CLIENT_SECRET]
+  # Media reads untrusted files, so it holds no database, no search and no key.
+  media:
+    suffix: MEDIA
+    stores: [valkey, storage]
+    secrets: {}
+  migrate:
+    suffix: MIGRATE
+    stores: [postgresOwner, storage, searchAdmin]
+    secrets:
+      always: [APP_MASTER_KEY]
+      bootstrap: [INITIAL_ADMIN_PASSWORD, INITIAL_PLATFORM_ADMIN_PASSWORD]
+
+# Settings the chart writes itself. Setting one by hand stops the install.
+chartOwned:
+  - HOST
+  - PORT
+  - WORKERS
+  - ENVIRONMENT
+  - LOG_FORMAT
+  - UNIFFY_BASE_URL
+  - CORS_ORIGINS
+  - POSTGRES_HOST
+  - POSTGRES_PORT
+  - POSTGRES_DB
+  - POSTGRES_USER
+  - POSTGRES_MIGRATION_USER
+  - PGSSLMODE
+  - PGSSLROOTCERT
+  - VALKEY_HOST
+  - VALKEY_PORT
+  - VALKEY_DATABASE
+  - VALKEY_USERNAME
+  - S3_ENDPOINT_URL
+  - S3_BUCKET_NAME
+  - S3_REGION
+  - S3_USE_SSL
+  - AWS_CA_BUNDLE
+  - MEILISEARCH_URL
+  - MEILISEARCH_INDEX_NAME
+  - LIVEKIT_HOST
+  - LIVEKIT_API_KEY
+  - LIVEKIT_WS_URL
+  - LIVEKIT_TURN_URLS
+  - TURN_SERVER_URLS
+  - CORE_WORKER_METRICS_PORT
+  - EGRESS_WORKER_METRICS_PORT
+  - MEDIA_WORKER_METRICS_PORT
+  - MEDIA_SCRATCH_DIRECTORY
+  - MEDIA_SCRATCH_MAX_BYTES
+  - TMPDIR
+
+# Credentials. They belong in the Secret and never in values.
+secretKeys:
+  - APP_MASTER_KEY
+  - JWT_SECRET_KEY
+  - POSTGRES_PASSWORD
+  - POSTGRES_MIGRATION_PASSWORD
+  - VALKEY_PASSWORD
+  - S3_ACCESS_KEY
+  - S3_SECRET_KEY
+  - MEILISEARCH_API_KEY
+  - MEILISEARCH_MASTER_KEY
+  - LIVEKIT_API_SECRET
+  - TURN_SHARED_SECRET
+  - SMTP_PASSWORD
+  - STRIPE_API_KEY
+  - STRIPE_WEBHOOK_SECRET
+  - GOOGLE_CALENDAR_CLIENT_SECRET
+  - MICROSOFT_CALENDAR_CLIENT_SECRET
+  - INITIAL_ADMIN_PASSWORD
+  - INITIAL_PLATFORM_ADMIN_PASSWORD

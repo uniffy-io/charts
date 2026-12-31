@@ -1,0 +1,23 @@
+# Everything the chart can run by itself, for a test or a small lab.
+hostname: uniffy.example.com
+postgres:
+  enabled: true
+  config:
+    max_connections: 1000000
+    work_mem: 16MB
+    log_statement: all
+    autovacuum: true
+    uniffy.note: "it's quoted"
+  persistence: { size: 5Gi, storageClass: local-path }
+storage:
+  enabled: true
+  persistence: { size: 20Gi, storageClass: local-path }
+search:
+  enabled: true
+valkey:
+  config:
+    maxmemory: 1000000000
+calls:
+  enabled: true
+gateway:
+  parentRef: { name: public }

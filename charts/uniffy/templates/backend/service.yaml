@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "uniffy.fullname" . }}-backend
+  labels: {{- include "uniffy.labels" (dict "root" . "component" "backend") | nindent 4 }}
+spec:
+  selector: {{- include "uniffy.selectorLabels" (dict "root" . "component" "backend") | nindent 4 }}
+  ports:
+    # WebSocket upgrades, webhooks and metrics need HTTP/1.1.
+    - name: http
+      port: 80
+      targetPort: http
+      appProtocol: http
+    # Calls and streams share connections over cleartext HTTP/2.
+    - name: h2c
+      port: 8080
+      targetPort: http
+      appProtocol: kubernetes.io/h2c

@@ -1,0 +1,13 @@
+{{- include "uniffy.deployment" (dict
+  "root" .
+  "component" "frontend"
+  "workload" .Values.frontend
+  "image" "frontend"
+  "uid" 101
+  "port" 8080
+  "portName" "http"
+  "probe" "/healthz"
+  "grace" 30
+  "drainEndpoints" true
+  "tmpSize" "64Mi"
+) }}

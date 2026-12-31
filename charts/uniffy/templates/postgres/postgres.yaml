@@ -1,0 +1,134 @@
+{{- define "uniffy.postgres.pod" -}}
+{{- $root := .root }}
+{{- $workload := .root.Values.postgres }}
+initContainers:
+  # Runs at every start, so that the logins always match the Secret, also when
+  # a new installation finds the volume of an old one.
+  - name: setup
+    image: {{ include "uniffy.storeImage" (dict "root" $root "workload" $workload) }}
+    imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+    command: [sh, -euc]
+    args:
+      - |
+        umask 077
+        {{- range .users }}
+        test -n "${{ .passwordKey }}"
+        {{- end }}
+        if [ ! -d "$PGDATA" ]; then
+          # Moved into place when complete, so that an interrupted start can be repeated.
+          rm -rf "$PGDATA.new"
+          initdb --pgdata="$PGDATA.new" --username=postgres --encoding=UTF8 \
+            --locale-provider=builtin --locale=C.UTF-8 --auth-local=peer --auth-host=reject
+          mv "$PGDATA.new" "$PGDATA"
+        fi
+        # Kubernetes opens the volume to its group, which PostgreSQL refuses.
+        chmod 0700 "$PGDATA"
+        # Without the settings of the chart, so that no statement log shows a password.
+        pg_ctl start --wait --timeout=86400 --options="-c listen_addresses=''"
+        # The log would show the content of refused rows, which is what people typed.
+        psql --no-psqlrc --quiet --set=ON_ERROR_STOP=1 --username=postgres --dbname=postgres <<'SQL'
+        {{- range .users }}
+        \getenv password {{ .passwordKey }}
+        SELECT 'CREATE ROLE {{ .name }}' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ .name }}') \gexec
+        ALTER ROLE {{ .name }} LOGIN PASSWORD :'password';
+        ALTER ROLE {{ .name }} SET log_min_messages = 'log';
+        {{- end }}
+        SELECT 'CREATE DATABASE {{ $.database }} OWNER uniffy_owner' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '{{ $.database }}') \gexec
+        SQL
+        pg_ctl stop --wait --timeout=600 --mode=fast
+    securityContext: {{- include "uniffy.containerSecurity" . | nindent 6 }}
+    resources: {{- toYaml $workload.resources | nindent 6 }}
+    env:
+      - name: PGDATA
+        value: {{ include "uniffy.postgres.directory" . }}
+      {{- range .users }}
+      - name: {{ .passwordKey }}
+        valueFrom:
+          secretKeyRef:
+            name: {{ include "uniffy.postgres.secret" $root }}
+            key: {{ .passwordKey }}
+      {{- end }}
+    volumeMounts:
+      - name: data
+        mountPath: /var/lib/postgresql
+      - name: run
+        mountPath: /var/run/postgresql
+      - name: shm
+        mountPath: /dev/shm
+containers:
+  - name: postgres
+    image: {{ include "uniffy.storeImage" (dict "root" $root "workload" $workload) }}
+    imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+    command: [postgres]
+    args:
+      - -c
+      - config_file=/config/postgresql.conf
+      - -c
+      - hba_file=/config/pg_hba.conf
+      - -c
+      - listen_addresses=*
+    securityContext: {{- include "uniffy.containerSecurity" . | nindent 6 }}
+    resources: {{- toYaml $workload.resources | nindent 6 }}
+    env:
+      - name: PGDATA
+        value: {{ include "uniffy.postgres.directory" . }}
+    ports:
+      - name: postgres
+        containerPort: 5432
+    readinessProbe:
+      exec:
+        command: [pg_isready, --quiet, --dbname=postgres]
+      periodSeconds: 5
+      timeoutSeconds: 5
+      failureThreshold: 3
+    # Recovery after a crash accepts no login yet, but the port is open.
+    livenessProbe:
+      tcpSocket: { port: postgres }
+      initialDelaySeconds: 10
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 3
+    volumeMounts:
+      - name: config
+        mountPath: /config
+        readOnly: true
+      - name: data
+        mountPath: /var/lib/postgresql
+      - name: run
+        mountPath: /var/run/postgresql
+      - name: shm
+        mountPath: /dev/shm
+volumes:
+  - name: config
+    configMap:
+      name: {{ .name }}
+  - name: run
+    emptyDir:
+      medium: Memory
+      sizeLimit: 1Mi
+  # Parallel queries share memory here and fail with the 64 MB of a container.
+  # The memory limit of the pod is the limit.
+  - name: shm
+    emptyDir:
+      medium: Memory
+{{- end }}
+{{- if .Values.postgres.enabled }}
+{{- $database := (include "uniffy.postgres.server" . | fromYaml).database }}
+{{- $users := list (dict "name" "uniffy_owner" "passwordKey" "POSTGRES_MIGRATION_PASSWORD") }}
+{{- range (include "uniffy.access" . | fromYaml).processes }}
+{{- if has "postgres" .stores }}
+{{- $users = append $users (dict "name" (printf "uniffy_%s" (lower .suffix)) "passwordKey" (printf "POSTGRES_PASSWORD_%s" .suffix)) }}
+{{- end }}
+{{- end }}
+{{- $names := list }}
+{{- range $users }}{{ $names = append $names .name }}{{ end }}
+{{- $lines := list }}
+{{- range $setting, $value := .Values.postgres.config }}
+{{- $lines = append $lines (printf "%s = '%s'" $setting (include "uniffy.settingValue" $value | replace "'" "''")) }}
+{{- end }}
+{{- /* The superuser has no password and enters only from inside the pod. */}}
+{{- $access := list "local all postgres peer" (printf "host %s %s all scram-sha-256" $database (join "," $names)) }}
+{{- $files := dict "postgresql.conf" (printf "%s\n" (join "\n" $lines)) "pg_hba.conf" (printf "%s\n" (join "\n" $access)) }}
+{{- $pod := include "uniffy.postgres.pod" (dict "root" . "name" (printf "%s-postgres" (include "uniffy.fullname" .)) "users" $users "database" $database) }}
+{{ include "uniffy.store" (dict "root" . "component" "postgres" "workload" .Values.postgres "port" 5432 "uid" 70 "gid" 70 "grace" 120 "files" $files "secrets" (list "postgres") "pod" $pod) }}
+{{- end }}

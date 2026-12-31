@@ -1,0 +1,18 @@
+{{- $drain := int (default "10" .Values.config.STREAM_DRAIN_SECONDS) -}}
+{{- include "uniffy.deployment" (dict
+  "root" .
+  "component" "backend"
+  "workload" .Values.backend
+  "process" "api"
+  "image" "backend"
+  "uid" 10001
+  "command" (list "python" "-m" "uniffy" "--backend")
+  "port" 8000
+  "portName" "http"
+  "probe" "/healthz"
+  "grace" (max 30 (add $drain 20))
+  "drainEndpoints" true
+  "waitForSchema" true
+  "tmpSize" "1Gi"
+  "env" (dict "HOST" "0.0.0.0" "PORT" 8000 "WORKERS" 1 "CORS_ORIGINS" (include "uniffy.publicUrl" .))
+) }}

@@ -1,0 +1,7 @@
+{{- include "uniffy.validate" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "uniffy.fullname" . }}-config
+  labels: {{- include "uniffy.labels" (dict "root" . "component" "config") | nindent 4 }}
+data: {{- toYaml .Values.config | nindent 2 }}
