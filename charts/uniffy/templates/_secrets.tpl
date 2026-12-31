@@ -34,7 +34,7 @@ the same.
 {{- if and .Values.valkey.enabled (not .Values.valkey.existingSecret) -}}
 {{- $keys := list -}}
 {{- range (include "uniffy.access" . | fromYaml).processes -}}
-{{- if has "valkey" .stores }}{{ $keys = append $keys (printf "VALKEY_PASSWORD_%s" .suffix) }}{{ end -}}
+{{- if has "valkey" .stores }}{{ $keys = append $keys (printf "UNIFFY_VALKEY_PASSWORD_%s" .suffix) }}{{ end -}}
 {{- end -}}
 {{- include "uniffy.generate" (dict "root" . "block" .Values.valkey "name" (include "uniffy.valkey.secret" .) "keys" $keys) -}}
 {{- end -}}
@@ -52,9 +52,9 @@ the same.
 {{/* Its content, or empty if the chart generates none. */}}
 {{- define "uniffy.postgres.generated" -}}
 {{- if and .Values.postgres.enabled (not .Values.postgres.existingSecret) -}}
-{{- $keys := list "POSTGRES_MIGRATION_PASSWORD" -}}
+{{- $keys := list "UNIFFY_POSTGRES_MIGRATION_PASSWORD" -}}
 {{- range (include "uniffy.access" . | fromYaml).processes -}}
-{{- if has "postgres" .stores }}{{ $keys = append $keys (printf "POSTGRES_PASSWORD_%s" .suffix) }}{{ end -}}
+{{- if has "postgres" .stores }}{{ $keys = append $keys (printf "UNIFFY_POSTGRES_PASSWORD_%s" .suffix) }}{{ end -}}
 {{- end -}}
 {{- include "uniffy.generate" (dict "root" . "block" .Values.postgres "name" (include "uniffy.postgres.secret" .) "keys" $keys) -}}
 {{- end -}}
@@ -74,7 +74,7 @@ the same.
 {{- if and .Values.storage.enabled (not .Values.storage.existingSecret) -}}
 {{- $keys := list -}}
 {{- range (include "uniffy.access" . | fromYaml).processes -}}
-{{- if has "storage" .stores }}{{ $keys = append $keys (printf "S3_SECRET_KEY_%s" .suffix) }}{{ end -}}
+{{- if has "storage" .stores }}{{ $keys = append $keys (printf "UNIFFY_S3_SECRET_KEY_%s" .suffix) }}{{ end -}}
 {{- end -}}
 {{- include "uniffy.generate" (dict "root" . "block" .Values.storage "name" (include "uniffy.storage.secret" .) "keys" $keys) -}}
 {{- end -}}
@@ -92,8 +92,8 @@ the same.
 {{/* Its content, or empty if the chart generates none. */}}
 {{- define "uniffy.search.generated" -}}
 {{- if and .Values.search.enabled (not .Values.search.existingSecret) -}}
-{{- $data := include "uniffy.generate" (dict "root" . "block" .Values.search "name" (include "uniffy.search.secret" .) "keys" (list "MEILISEARCH_MASTER_KEY") "digits" true) | fromYaml -}}
-{{- $_ := set $data "MEILISEARCH_API_KEY" (include "uniffy.search.apiKey" (dict "id" (include "uniffy.search.keyId" .) "masterKey" ($data.MEILISEARCH_MASTER_KEY | b64dec)) | b64enc) -}}
+{{- $data := include "uniffy.generate" (dict "root" . "block" .Values.search "name" (include "uniffy.search.secret" .) "keys" (list "UNIFFY_MEILISEARCH_MASTER_KEY") "digits" true) | fromYaml -}}
+{{- $_ := set $data "UNIFFY_MEILISEARCH_API_KEY" (include "uniffy.search.apiKey" (dict "id" (include "uniffy.search.keyId" .) "masterKey" ($data.UNIFFY_MEILISEARCH_MASTER_KEY | b64dec)) | b64enc) -}}
 {{- toYaml $data -}}
 {{- end -}}
 {{- end }}
@@ -109,7 +109,7 @@ HMAC. A master key of 64 digits fills exactly one block, and the two lists hold 
 digit combined with the inner and the outer pad.
 */}}
 {{- define "uniffy.search.apiKey" -}}
-{{- if not (regexMatch "^[0-9]{64}$" .masterKey) }}{{ fail "MEILISEARCH_MASTER_KEY in the generated Secret must have 64 digits. Restore it, or delete the Secret to get a new one." }}{{ end -}}
+{{- if not (regexMatch "^[0-9]{64}$" .masterKey) }}{{ fail "UNIFFY_MEILISEARCH_MASTER_KEY in the generated Secret must have 64 digits. Restore it, or delete the Secret to get a new one." }}{{ end -}}
 {{- $inner := list "06" "07" "04" "05" "02" "03" "00" "01" "0e" "0f" -}}
 {{- $outer := list "6c" "6d" "6e" "6f" "68" "69" "6a" "6b" "64" "65" -}}
 {{- $innerHex := "" -}}
@@ -139,7 +139,7 @@ digit combined with the inner and the outer pad.
 {{/* Its content, or empty if the chart generates none. */}}
 {{- define "uniffy.livekit.generated" -}}
 {{- if and (include "uniffy.livekit.enabled" .) (not .Values.livekit.existingSecret) -}}
-{{- include "uniffy.generate" (dict "root" . "block" .Values.livekit "name" (include "uniffy.livekit.secret" .) "keys" (list "LIVEKIT_API_SECRET" "LIVEKIT_VALKEY_PASSWORD")) -}}
+{{- include "uniffy.generate" (dict "root" . "block" .Values.livekit "name" (include "uniffy.livekit.secret" .) "keys" (list "UNIFFY_LIVEKIT_API_SECRET" "UNIFFY_LIVEKIT_VALKEY_PASSWORD")) -}}
 {{- end -}}
 {{- end }}
 

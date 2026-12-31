@@ -27,7 +27,7 @@ valkey:
   extraUsers:
     - name: exporter
       rules: "resetkeys resetchannels -@all +ping +info +acl|log"
-      passwordKey: VALKEY_PASSWORD_EXPORTER
+      passwordKey: UNIFFY_VALKEY_PASSWORD_EXPORTER
 calls:
   enabled: true
   turn:
@@ -41,20 +41,20 @@ gateway:
 operatorApi:
   allowedCIDRs: [192.0.2.0/24]
 config:
-  BILLING_PROVIDER: stripe
-  EGRESS_WORKER_DRAIN_SECONDS: "300"
-  GOOGLE_CALENDAR_CLIENT_ID: google-client
-  INITIAL_ADMIN_EMAIL: admin@example.com
-  MICROSOFT_CALENDAR_CLIENT_ID: microsoft-client
-  OUTBOUND_ALLOWED_PRIVATE_NETWORKS: "10.20.0.0/16, fd00:20::/64"
-  SMTP_HOST: smtp.example.com
-  SMTP_PORT: "2465"
-  SMTP_USERNAME: uniffy
+  UNIFFY_BILLING_PROVIDER: stripe
+  UNIFFY_WORKER_EGRESS_DRAIN_SECONDS: "300"
+  UNIFFY_GOOGLE_CALENDAR_CLIENT_ID: google-client
+  UNIFFY_INITIAL_ADMIN_EMAIL: admin@example.com
+  UNIFFY_MICROSOFT_CALENDAR_CLIENT_ID: microsoft-client
+  UNIFFY_OUTBOUND_ALLOWED_PRIVATE_NETWORKS: "10.20.0.0/16, fd00:20::/64"
+  UNIFFY_SMTP_HOST: smtp.example.com
+  UNIFFY_SMTP_PORT: "2465"
+  UNIFFY_SMTP_USERNAME: uniffy
 configSecrets:
   - name: proxy-credentials
     keys: [HTTPS_PROXY]
     processes: [egress]
-backend: { replicas: 3, env: { DB_POOL_SIZE: "20" } }
+backend: { replicas: 3, env: { UNIFFY_POSTGRES_POOL_SIZE: "20" } }
 workerCore: { replicas: 3 }
 workerEgress: { replicas: 3, nodeSelector: { workload: burst } }
 workerMedia: { replicas: 2, scratchSizeGiB: 32 }

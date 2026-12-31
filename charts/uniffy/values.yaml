@@ -48,7 +48,7 @@ postgres:
     # An Alpine image of PostgreSQL 18. The pod runs as user 70, which only those have.
     tag: 18.7-alpine
     digest: sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
-  # Secret with POSTGRES_MIGRATION_PASSWORD, POSTGRES_PASSWORD_API, _CORE and _EGRESS.
+  # Secret with UNIFFY_POSTGRES_MIGRATION_PASSWORD, UNIFFY_POSTGRES_PASSWORD_API, _CORE and _EGRESS.
   # Empty generates one. Bring your own in the same cases as for Valkey.
   existingSecret: ""
   # Written to postgresql.conf.
@@ -101,7 +101,7 @@ storage:
     # Older versions do not enforce the rights of the logins in every case.
     tag: 1.1.0
     digest: sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
-  # Secret with S3_SECRET_KEY_API, _CORE, _EGRESS, _MEDIA and _MIGRATE. Empty
+  # Secret with UNIFFY_S3_SECRET_KEY_API, _CORE, _EGRESS, _MEDIA and _MIGRATE. Empty
   # generates one.
   existingSecret: ""
   # Environment variables of RustFS.
@@ -142,7 +142,7 @@ search:
     name: meilisearch
     tag: v1.60.2
     digest: sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
-  # Secret with MEILISEARCH_MASTER_KEY and MEILISEARCH_API_KEY. Empty generates one.
+  # Secret with UNIFFY_MEILISEARCH_MASTER_KEY and UNIFFY_MEILISEARCH_API_KEY. Empty generates one.
   existingSecret: ""
   # Environment variables of Meilisearch.
   config:
@@ -178,7 +178,7 @@ valkey:
     # The user rules need 9.1 or newer.
     tag: 9.2.2-alpine
     digest: sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
-  # Secret with VALKEY_PASSWORD_API, _CORE, _EGRESS and _MEDIA. Empty generates one.
+  # Secret with UNIFFY_VALKEY_PASSWORD_API, _CORE, _EGRESS and _MEDIA. Empty generates one.
   # Bring your own when a tool renders the chart without the cluster, as Argo CD does.
   existingSecret: ""
   # Written to valkey.conf. An allkeys policy would drop unsaved edits and is refused.
@@ -195,7 +195,7 @@ valkey:
   # Secret of the app:
   #   - name: exporter
   #     rules: "resetkeys resetchannels -@all +ping +info +acl|log"
-  #     passwordKey: VALKEY_PASSWORD_EXPORTER
+  #     passwordKey: UNIFFY_VALKEY_PASSWORD_EXPORTER
   extraUsers: []
   resources:
     requests: { cpu: 100m, memory: 256Mi }
@@ -265,7 +265,7 @@ livekit:
     name: livekit-server
     tag: v1.14.1
     digest: sha256:d5156d09b1053fd51a11d4cb568031185813044ea6a93a19363705fa270b1b3c
-  # Secret with LIVEKIT_API_SECRET and LIVEKIT_VALKEY_PASSWORD. Empty generates one.
+  # Secret with UNIFFY_LIVEKIT_API_SECRET and UNIFFY_LIVEKIT_VALKEY_PASSWORD. Empty generates one.
   # Bring your own in the same cases as for Valkey.
   existingSecret: ""
   # More settings for livekit.yaml, for example room: { max_participants: 50 }
@@ -292,7 +292,7 @@ livekit:
   external:
     # Address for the API and the core worker, as in http://livekit.livekit.svc:7880
     url: ""
-    # Name of the key. Its secret is LIVEKIT_API_SECRET in the Secret of the app.
+    # Name of the key. Its secret is UNIFFY_LIVEKIT_API_SECRET in the Secret of the app.
     apiKey: ""
     # Where calls.publicUrl is routed to, if it is a path.
     service:
@@ -315,15 +315,15 @@ gateway:
 operatorApi:
   allowedCIDRs: []
 
-# Application settings, written as they are. Values are strings.
+# Application settings, written as they are. Names start with UNIFFY_, values are strings.
 # https://uniffy.io/docs/deployment/configure/
 config: {}
-#   ALLOW_PUBLIC_REGISTRATION: "false"
-#   ALLOW_ORG_CREATION: "operators_only"
-#   TRUSTED_PROXY_HOPS: "1"
-#   INITIAL_ADMIN_EMAIL: "admin@example.com"
-#   SMTP_HOST: "smtp.example.com"
-#   SMTP_USERNAME: "uniffy"
+#   UNIFFY_ALLOW_PUBLIC_REGISTRATION: "false"
+#   UNIFFY_ALLOW_ORG_CREATION: "operators_only"
+#   UNIFFY_TRUSTED_PROXY_HOPS: "1"
+#   UNIFFY_INITIAL_ADMIN_EMAIL: "admin@example.com"
+#   UNIFFY_SMTP_HOST: "smtp.example.com"
+#   UNIFFY_SMTP_USERNAME: "uniffy"
 
 # Single keys of your own Secrets, only for the processes you name.
 # Processes: api, core, egress, media, migrate

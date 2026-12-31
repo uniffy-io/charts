@@ -68,7 +68,7 @@ Rule to a store: the pod of this chart, or the peers of your own.
 {{/* Organizations may bring a mail server of their own, so any address is open on the mail ports. */}}
 {{- define "uniffy.network.mail" -}}
 {{- $ports := list 25 465 587 2525 -}}
-{{- with .Values.config.SMTP_PORT }}{{ $ports = append $ports (int .) | uniq }}{{ end -}}
+{{- with .Values.config.UNIFFY_SMTP_PORT }}{{ $ports = append $ports (int .) | uniq }}{{ end -}}
 {{- include "uniffy.network.rule" (dict "direction" "to" "ports" $ports) -}}
 {{- end }}
 
@@ -83,7 +83,7 @@ Rule to a store: the pod of this chart, or the peers of your own.
     - ipBlock:
         cidr: ::/0
         except: ["::1/128", "fc00::/7", "fe80::/10"]
-    {{- range splitList "," (default "" .Values.config.OUTBOUND_ALLOWED_PRIVATE_NETWORKS) }}
+    {{- range splitList "," (default "" .Values.config.UNIFFY_OUTBOUND_ALLOWED_PRIVATE_NETWORKS) }}
     {{- with trim . }}
     - ipBlock:
         cidr: {{ . | quote }}

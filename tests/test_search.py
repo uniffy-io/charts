@@ -30,7 +30,7 @@ class Server(Pod):
 
     def finish(self, answer: tuple[int, dict]) -> None:
         for _ in range(100):
-            task = self.ask(self.secrets["MEILISEARCH_API_KEY"], "GET", f"tasks/{answer[1]['taskUid']}")[1]
+            task = self.ask(self.secrets["UNIFFY_MEILISEARCH_API_KEY"], "GET", f"tasks/{answer[1]['taskUid']}")[1]
             if task["status"] in ("succeeded", "failed"):
                 assert task["status"] == "succeeded", task
                 return
@@ -38,11 +38,11 @@ class Server(Pod):
         raise AssertionError(task)
 
     def fill(self) -> None:
-        self.finish(self.ask(self.secrets["MEILISEARCH_MASTER_KEY"], "POST", "indexes", {"uid": "uniffy", "primaryKey": "id"}))
-        self.finish(self.ask(self.secrets["MEILISEARCH_API_KEY"], "POST", "indexes/uniffy/documents", [{"id": 1, "title": "Quarterly secret-plan"}]))
+        self.finish(self.ask(self.secrets["UNIFFY_MEILISEARCH_MASTER_KEY"], "POST", "indexes", {"uid": "uniffy", "primaryKey": "id"}))
+        self.finish(self.ask(self.secrets["UNIFFY_MEILISEARCH_API_KEY"], "POST", "indexes/uniffy/documents", [{"id": 1, "title": "Quarterly secret-plan"}]))
 
     def hits(self) -> int:
-        return len(self.ask(self.secrets["MEILISEARCH_API_KEY"], "POST", "indexes/uniffy/search", {"q": "secret-plan"})[1].get("hits", []))
+        return len(self.ask(self.secrets["UNIFFY_MEILISEARCH_API_KEY"], "POST", "indexes/uniffy/search", {"q": "secret-plan"})[1].get("hits", []))
 
 
 class Search(unittest.TestCase):
@@ -53,7 +53,7 @@ class Search(unittest.TestCase):
         self.server.fill()
 
     def test_the_key_of_the_app_is_limited(self) -> None:
-        app = self.server.secrets["MEILISEARCH_API_KEY"]
+        app = self.server.secrets["UNIFFY_MEILISEARCH_API_KEY"]
         self.assertEqual(self.server.hits(), 1)
         self.assertEqual(self.server.ask(app, "GET", "indexes/uniffy/settings")[0], 200)
         self.assertEqual(self.server.ask(app, "POST", "indexes/uniffy/documents/delete-batch", [2])[0], 202)

@@ -66,7 +66,7 @@ volumes:
 {{- $env := dict }}
 {{- include "uniffy.env.plain" (dict "env" $env "values" .Values.search.config) }}
 {{- include "uniffy.env.plain" (dict "env" $env "values" (dict "MEILI_HTTP_ADDR" "[::]:7700" "MEILI_DB_PATH" "/meili_data/data.ms" "MEILI_ENV" "production" "MEILI_NO_ANALYTICS" true "MEILI_UPGRADE_DB" true)) }}
-{{- include "uniffy.env.secret" (dict "root" . "env" $env "name" "MEILI_MASTER_KEY" "key" "MEILISEARCH_MASTER_KEY" "secret" (include "uniffy.search.secret" .)) }}
+{{- include "uniffy.env.secret" (dict "root" . "env" $env "name" "MEILI_MASTER_KEY" "key" "UNIFFY_MEILISEARCH_MASTER_KEY" "secret" (include "uniffy.search.secret" .)) }}
 {{- $key := dict "uid" (include "uniffy.search.keyId" .) "name" "uniffy" "indexes" (list (include "uniffy.search.server" . | fromYaml).indexName) "expiresAt" nil "actions" (list "search" "documents.add" "documents.get" "documents.delete" "indexes.get" "settings.get" "tasks.get") }}
 {{- $pod := include "uniffy.search.pod" (dict "root" . "key" $key "env" (include "uniffy.env.render" $env | trim)) }}
 {{ include "uniffy.store" (dict "root" . "component" "search" "workload" .Values.search "port" 7700 "uid" 1000 "gid" 1000 "grace" 60 "files" dict "secrets" (list "search") "pod" $pod) }}

@@ -866,8 +866,8 @@ metadata:
     team: platform
 type: Opaque
 data:
-  LIVEKIT_API_SECRET: Z2VuZXJhdGVk
-  LIVEKIT_VALKEY_PASSWORD: Z2VuZXJhdGVk
+  UNIFFY_LIVEKIT_API_SECRET: Z2VuZXJhdGVk
+  UNIFFY_LIVEKIT_VALKEY_PASSWORD: Z2VuZXJhdGVk
 
 ---
 # Source: uniffy/templates/valkey/secret.yaml
@@ -886,10 +886,10 @@ metadata:
     team: platform
 type: Opaque
 data:
-  VALKEY_PASSWORD_API: Z2VuZXJhdGVk
-  VALKEY_PASSWORD_CORE: Z2VuZXJhdGVk
-  VALKEY_PASSWORD_EGRESS: Z2VuZXJhdGVk
-  VALKEY_PASSWORD_MEDIA: Z2VuZXJhdGVk
+  UNIFFY_VALKEY_PASSWORD_API: Z2VuZXJhdGVk
+  UNIFFY_VALKEY_PASSWORD_CORE: Z2VuZXJhdGVk
+  UNIFFY_VALKEY_PASSWORD_EGRESS: Z2VuZXJhdGVk
+  UNIFFY_VALKEY_PASSWORD_MEDIA: Z2VuZXJhdGVk
 
 ---
 # Source: uniffy/templates/config.yaml
@@ -907,15 +907,15 @@ metadata:
     helm.sh/chart: uniffy-0.1.0
     team: platform
 data:
-  BILLING_PROVIDER: stripe
-  EGRESS_WORKER_DRAIN_SECONDS: "300"
-  GOOGLE_CALENDAR_CLIENT_ID: google-client
-  INITIAL_ADMIN_EMAIL: admin@example.com
-  MICROSOFT_CALENDAR_CLIENT_ID: microsoft-client
-  OUTBOUND_ALLOWED_PRIVATE_NETWORKS: 10.20.0.0/16, fd00:20::/64
-  SMTP_HOST: smtp.example.com
-  SMTP_PORT: "2465"
-  SMTP_USERNAME: uniffy
+  UNIFFY_BILLING_PROVIDER: stripe
+  UNIFFY_GOOGLE_CALENDAR_CLIENT_ID: google-client
+  UNIFFY_INITIAL_ADMIN_EMAIL: admin@example.com
+  UNIFFY_MICROSOFT_CALENDAR_CLIENT_ID: microsoft-client
+  UNIFFY_OUTBOUND_ALLOWED_PRIVATE_NETWORKS: 10.20.0.0/16, fd00:20::/64
+  UNIFFY_SMTP_HOST: smtp.example.com
+  UNIFFY_SMTP_PORT: "2465"
+  UNIFFY_SMTP_USERNAME: uniffy
+  UNIFFY_WORKER_EGRESS_DRAIN_SECONDS: "300"
 
 ---
 # Source: uniffy/templates/valkey/valkey.yaml
@@ -1196,14 +1196,14 @@ spec:
         app.kubernetes.io/part-of: uniffy
         team: platform
       annotations:
-        checksum/config: 1de0dccea1a4ec3d1c39cadfac7d2f29e9efeb82699529d060abc0e00471a1ca
+        checksum/config: c702a0395a230a7ef943cf58497dc8d1fadb36437393d9c32397b210e58f590c
         checksum/livekit-secret: generated
         checksum/valkey-secret: generated
         example.com/reload: "true"
     spec:
       serviceAccountName: uniffy-backend
       automountServiceAccountToken: false
-      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      # Service variables of the cluster would overwrite settings such as UNIFFY_VALKEY_PORT.
       enableServiceLinks: false
       terminationGracePeriodSeconds: 30
       securityContext:
@@ -1232,7 +1232,7 @@ spec:
         - name: wait-for-schema
           image: registry.example.com/uniffy/uniffy:0.0.10@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
           imagePullPolicy: IfNotPresent
-          args: [python, -m, uniffy, --check-schema, --wait, "600"]
+          args: [python, -m, uniffy, check-schema, --wait, "600"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -1246,18 +1246,18 @@ spec:
               value: "verify-full"
             - name: PGSSLROOTCERT
               value: "/etc/uniffy/ca/postgres/ca.crt"
-            - name: POSTGRES_DB
+            - name: UNIFFY_POSTGRES_DATABASE
               value: "uniffy"
-            - name: POSTGRES_HOST
+            - name: UNIFFY_POSTGRES_HOST
               value: "postgres-rw.data.svc"
-            - name: POSTGRES_PASSWORD
+            - name: UNIFFY_POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  key: POSTGRES_PASSWORD_API
+                  key: UNIFFY_POSTGRES_PASSWORD_API
                   name: uniffy-secret
-            - name: POSTGRES_PORT
+            - name: UNIFFY_POSTGRES_PORT
               value: "5432"
-            - name: POSTGRES_USER
+            - name: UNIFFY_POSTGRES_USER
               value: "uniffy_api"
           volumeMounts:
             - name: tmp
@@ -1273,7 +1273,8 @@ spec:
             - python
             - -m
             - uniffy
-            - --backend
+            - start
+            - backend
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -1311,114 +1312,114 @@ spec:
             - configMapRef:
                 name: uniffy-config
           env:
-            - name: APP_MASTER_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: APP_MASTER_KEY
-                  name: uniffy-secret
             - name: AWS_CA_BUNDLE
               value: "/etc/uniffy/ca/storage/ca.crt"
-            - name: CORS_ORIGINS
-              value: "https://uniffy.example.com"
-            - name: DB_POOL_SIZE
-              value: "20"
-            - name: ENVIRONMENT
-              value: "production"
-            - name: HOST
-              value: "0.0.0.0"
-            - name: JWT_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: JWT_SECRET_KEY
-                  name: uniffy-secret
-            - name: LIVEKIT_API_KEY
-              value: "uniffy"
-            - name: LIVEKIT_API_SECRET
-              valueFrom:
-                secretKeyRef:
-                  key: LIVEKIT_API_SECRET
-                  name: uniffy-livekit
-            - name: LIVEKIT_HOST
-              value: "http://uniffy-livekit:7880"
-            - name: LIVEKIT_WS_URL
-              value: "/livekit"
-            - name: LOG_FORMAT
-              value: "json"
-            - name: MEILISEARCH_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: MEILISEARCH_API_KEY
-                  name: uniffy-secret
-            - name: MEILISEARCH_INDEX_NAME
-              value: "uniffy"
-            - name: MEILISEARCH_URL
-              value: "http://meilisearch.data.svc:7700"
             - name: PGSSLMODE
               value: "verify-full"
             - name: PGSSLROOTCERT
               value: "/etc/uniffy/ca/postgres/ca.crt"
-            - name: PORT
+            - name: UNIFFY_BACKEND_HOST
+              value: "0.0.0.0"
+            - name: UNIFFY_BACKEND_PORT
               value: "8000"
-            - name: POSTGRES_DB
-              value: "uniffy"
-            - name: POSTGRES_HOST
-              value: "postgres-rw.data.svc"
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: POSTGRES_PASSWORD_API
-                  name: uniffy-secret
-            - name: POSTGRES_PORT
-              value: "5432"
-            - name: POSTGRES_USER
-              value: "uniffy_api"
-            - name: S3_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_ACCESS_KEY_API
-                  name: uniffy-secret
-            - name: S3_BUCKET_NAME
-              value: "uniffy-files"
-            - name: S3_ENDPOINT_URL
-              value: "https://storage.data.svc:9000"
-            - name: S3_REGION
-              value: "us-east-1"
-            - name: S3_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_SECRET_KEY_API
-                  name: uniffy-secret
-            - name: S3_USE_SSL
-              value: "true"
-            - name: STRIPE_WEBHOOK_SECRET
-              valueFrom:
-                secretKeyRef:
-                  key: STRIPE_WEBHOOK_SECRET
-                  name: uniffy-secret
-            - name: TURN_SERVER_URLS
-              value: "turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp"
-            - name: TURN_SHARED_SECRET
-              valueFrom:
-                secretKeyRef:
-                  key: TURN_SHARED_SECRET
-                  name: uniffy-secret
+            - name: UNIFFY_BACKEND_PROCESSES
+              value: "1"
             - name: UNIFFY_BASE_URL
               value: "https://uniffy.example.com"
-            - name: VALKEY_DATABASE
-              value: "0"
-            - name: VALKEY_HOST
-              value: "uniffy-valkey"
-            - name: VALKEY_PASSWORD
+            - name: UNIFFY_CORS_ORIGINS
+              value: "https://uniffy.example.com"
+            - name: UNIFFY_ENVIRONMENT
+              value: "production"
+            - name: UNIFFY_JWT_SECRET_KEY
               valueFrom:
                 secretKeyRef:
-                  key: VALKEY_PASSWORD_API
+                  key: UNIFFY_JWT_SECRET_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_LIVEKIT_API_KEY
+              value: "uniffy"
+            - name: UNIFFY_LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_LIVEKIT_API_SECRET
+                  name: uniffy-livekit
+            - name: UNIFFY_LIVEKIT_PUBLIC_URL
+              value: "/livekit"
+            - name: UNIFFY_LIVEKIT_URL
+              value: "http://uniffy-livekit:7880"
+            - name: UNIFFY_LOG_FORMAT
+              value: "json"
+            - name: UNIFFY_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MASTER_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_MEILISEARCH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MEILISEARCH_API_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_MEILISEARCH_INDEX_NAME
+              value: "uniffy"
+            - name: UNIFFY_MEILISEARCH_URL
+              value: "http://meilisearch.data.svc:7700"
+            - name: UNIFFY_POSTGRES_DATABASE
+              value: "uniffy"
+            - name: UNIFFY_POSTGRES_HOST
+              value: "postgres-rw.data.svc"
+            - name: UNIFFY_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_POSTGRES_PASSWORD_API
+                  name: uniffy-secret
+            - name: UNIFFY_POSTGRES_POOL_SIZE
+              value: "20"
+            - name: UNIFFY_POSTGRES_PORT
+              value: "5432"
+            - name: UNIFFY_POSTGRES_USER
+              value: "uniffy_api"
+            - name: UNIFFY_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_ACCESS_KEY_API
+                  name: uniffy-secret
+            - name: UNIFFY_S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: UNIFFY_S3_ENDPOINT_URL
+              value: "https://storage.data.svc:9000"
+            - name: UNIFFY_S3_REGION
+              value: "us-east-1"
+            - name: UNIFFY_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_SECRET_KEY_API
+                  name: uniffy-secret
+            - name: UNIFFY_S3_USE_SSL
+              value: "true"
+            - name: UNIFFY_STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_STRIPE_WEBHOOK_SECRET
+                  name: uniffy-secret
+            - name: UNIFFY_TURN_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_TURN_SHARED_SECRET
+                  name: uniffy-secret
+            - name: UNIFFY_TURN_URLS
+              value: "turn:turn.example.com:3478?transport=udp,turn:turn.example.com:3478?transport=tcp"
+            - name: UNIFFY_VALKEY_DATABASE
+              value: "0"
+            - name: UNIFFY_VALKEY_HOST
+              value: "uniffy-valkey"
+            - name: UNIFFY_VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_VALKEY_PASSWORD_API
                   name: uniffy-valkey
-            - name: VALKEY_PORT
+            - name: UNIFFY_VALKEY_PORT
               value: "6379"
-            - name: VALKEY_USERNAME
+            - name: UNIFFY_VALKEY_USERNAME
               value: "uniffy-api"
-            - name: WORKERS
-              value: "1"
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -1480,7 +1481,7 @@ spec:
     spec:
       serviceAccountName: uniffy-frontend
       automountServiceAccountToken: false
-      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      # Service variables of the cluster would overwrite settings such as UNIFFY_VALKEY_PORT.
       enableServiceLinks: false
       terminationGracePeriodSeconds: 30
       securityContext:
@@ -1653,18 +1654,18 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 3
           env:
-            - name: LIVEKIT_API_SECRET
+            - name: UNIFFY_LIVEKIT_API_SECRET
               valueFrom:
                 secretKeyRef:
                   name: uniffy-livekit
-                  key: LIVEKIT_API_SECRET
+                  key: UNIFFY_LIVEKIT_API_SECRET
             - name: LIVEKIT_KEYS
-              value: "uniffy: $(LIVEKIT_API_SECRET)"
+              value: "uniffy: $(UNIFFY_LIVEKIT_API_SECRET)"
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: uniffy-livekit
-                  key: LIVEKIT_VALKEY_PASSWORD
+                  key: UNIFFY_LIVEKIT_VALKEY_PASSWORD
             # The address LiveKit offers for audio and video. Left empty, it would
             # ask a public STUN server.
             - name: NODE_IP
@@ -1726,14 +1727,14 @@ spec:
         app.kubernetes.io/part-of: uniffy
         team: platform
       annotations:
-        checksum/config: 1de0dccea1a4ec3d1c39cadfac7d2f29e9efeb82699529d060abc0e00471a1ca
+        checksum/config: c702a0395a230a7ef943cf58497dc8d1fadb36437393d9c32397b210e58f590c
         checksum/livekit-secret: generated
         checksum/valkey-secret: generated
         example.com/reload: "true"
     spec:
       serviceAccountName: uniffy-worker-core
       automountServiceAccountToken: false
-      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      # Service variables of the cluster would overwrite settings such as UNIFFY_VALKEY_PORT.
       enableServiceLinks: false
       terminationGracePeriodSeconds: 30
       securityContext:
@@ -1762,7 +1763,7 @@ spec:
         - name: wait-for-schema
           image: registry.example.com/uniffy/uniffy:0.0.10@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
           imagePullPolicy: IfNotPresent
-          args: [python, -m, uniffy, --check-schema, --wait, "600"]
+          args: [python, -m, uniffy, check-schema, --wait, "600"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -1776,18 +1777,18 @@ spec:
               value: "verify-full"
             - name: PGSSLROOTCERT
               value: "/etc/uniffy/ca/postgres/ca.crt"
-            - name: POSTGRES_DB
+            - name: UNIFFY_POSTGRES_DATABASE
               value: "uniffy"
-            - name: POSTGRES_HOST
+            - name: UNIFFY_POSTGRES_HOST
               value: "postgres-rw.data.svc"
-            - name: POSTGRES_PASSWORD
+            - name: UNIFFY_POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  key: POSTGRES_PASSWORD_CORE
+                  key: UNIFFY_POSTGRES_PASSWORD_CORE
                   name: uniffy-secret
-            - name: POSTGRES_PORT
+            - name: UNIFFY_POSTGRES_PORT
               value: "5432"
-            - name: POSTGRES_USER
+            - name: UNIFFY_POSTGRES_USER
               value: "uniffy_core"
           volumeMounts:
             - name: tmp
@@ -1803,7 +1804,8 @@ spec:
             - python
             - -m
             - uniffy
-            - --worker-core
+            - start
+            - worker-core
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -1837,99 +1839,99 @@ spec:
             - configMapRef:
                 name: uniffy-config
           env:
-            - name: APP_MASTER_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: APP_MASTER_KEY
-                  name: uniffy-secret
             - name: AWS_CA_BUNDLE
               value: "/etc/uniffy/ca/storage/ca.crt"
-            - name: CORE_WORKER_METRICS_PORT
-              value: "9091"
-            - name: ENVIRONMENT
-              value: "production"
-            - name: JWT_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: JWT_SECRET_KEY
-                  name: uniffy-secret
-            - name: LIVEKIT_API_KEY
-              value: "uniffy"
-            - name: LIVEKIT_API_SECRET
-              valueFrom:
-                secretKeyRef:
-                  key: LIVEKIT_API_SECRET
-                  name: uniffy-livekit
-            - name: LIVEKIT_HOST
-              value: "http://uniffy-livekit:7880"
-            - name: LIVEKIT_WS_URL
-              value: "/livekit"
-            - name: LOG_FORMAT
-              value: "json"
-            - name: MEILISEARCH_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: MEILISEARCH_API_KEY
-                  name: uniffy-secret
-            - name: MEILISEARCH_INDEX_NAME
-              value: "uniffy"
-            - name: MEILISEARCH_URL
-              value: "http://meilisearch.data.svc:7700"
             - name: PGSSLMODE
               value: "verify-full"
             - name: PGSSLROOTCERT
               value: "/etc/uniffy/ca/postgres/ca.crt"
-            - name: POSTGRES_DB
-              value: "uniffy"
-            - name: POSTGRES_HOST
-              value: "postgres-rw.data.svc"
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: POSTGRES_PASSWORD_CORE
-                  name: uniffy-secret
-            - name: POSTGRES_PORT
-              value: "5432"
-            - name: POSTGRES_USER
-              value: "uniffy_core"
-            - name: S3_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_ACCESS_KEY_CORE
-                  name: uniffy-secret
-            - name: S3_BUCKET_NAME
-              value: "uniffy-files"
-            - name: S3_ENDPOINT_URL
-              value: "https://storage.data.svc:9000"
-            - name: S3_REGION
-              value: "us-east-1"
-            - name: S3_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_SECRET_KEY_CORE
-                  name: uniffy-secret
-            - name: S3_USE_SSL
-              value: "true"
-            - name: SMTP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: SMTP_PASSWORD
-                  name: uniffy-secret
             - name: UNIFFY_BASE_URL
               value: "https://uniffy.example.com"
-            - name: VALKEY_DATABASE
-              value: "0"
-            - name: VALKEY_HOST
-              value: "uniffy-valkey"
-            - name: VALKEY_PASSWORD
+            - name: UNIFFY_ENVIRONMENT
+              value: "production"
+            - name: UNIFFY_JWT_SECRET_KEY
               valueFrom:
                 secretKeyRef:
-                  key: VALKEY_PASSWORD_CORE
+                  key: UNIFFY_JWT_SECRET_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_LIVEKIT_API_KEY
+              value: "uniffy"
+            - name: UNIFFY_LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_LIVEKIT_API_SECRET
+                  name: uniffy-livekit
+            - name: UNIFFY_LIVEKIT_PUBLIC_URL
+              value: "/livekit"
+            - name: UNIFFY_LIVEKIT_URL
+              value: "http://uniffy-livekit:7880"
+            - name: UNIFFY_LOG_FORMAT
+              value: "json"
+            - name: UNIFFY_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MASTER_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_MEILISEARCH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MEILISEARCH_API_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_MEILISEARCH_INDEX_NAME
+              value: "uniffy"
+            - name: UNIFFY_MEILISEARCH_URL
+              value: "http://meilisearch.data.svc:7700"
+            - name: UNIFFY_POSTGRES_DATABASE
+              value: "uniffy"
+            - name: UNIFFY_POSTGRES_HOST
+              value: "postgres-rw.data.svc"
+            - name: UNIFFY_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_POSTGRES_PASSWORD_CORE
+                  name: uniffy-secret
+            - name: UNIFFY_POSTGRES_PORT
+              value: "5432"
+            - name: UNIFFY_POSTGRES_USER
+              value: "uniffy_core"
+            - name: UNIFFY_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_ACCESS_KEY_CORE
+                  name: uniffy-secret
+            - name: UNIFFY_S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: UNIFFY_S3_ENDPOINT_URL
+              value: "https://storage.data.svc:9000"
+            - name: UNIFFY_S3_REGION
+              value: "us-east-1"
+            - name: UNIFFY_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_SECRET_KEY_CORE
+                  name: uniffy-secret
+            - name: UNIFFY_S3_USE_SSL
+              value: "true"
+            - name: UNIFFY_SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_SMTP_PASSWORD
+                  name: uniffy-secret
+            - name: UNIFFY_VALKEY_DATABASE
+              value: "0"
+            - name: UNIFFY_VALKEY_HOST
+              value: "uniffy-valkey"
+            - name: UNIFFY_VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_VALKEY_PASSWORD_CORE
                   name: uniffy-valkey
-            - name: VALKEY_PORT
+            - name: UNIFFY_VALKEY_PORT
               value: "6379"
-            - name: VALKEY_USERNAME
+            - name: UNIFFY_VALKEY_USERNAME
               value: "uniffy-core"
+            - name: UNIFFY_WORKER_CORE_METRICS_PORT
+              value: "9091"
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -1989,13 +1991,13 @@ spec:
         app.kubernetes.io/part-of: uniffy
         team: platform
       annotations:
-        checksum/config: 1de0dccea1a4ec3d1c39cadfac7d2f29e9efeb82699529d060abc0e00471a1ca
+        checksum/config: c702a0395a230a7ef943cf58497dc8d1fadb36437393d9c32397b210e58f590c
         checksum/valkey-secret: generated
         example.com/reload: "true"
     spec:
       serviceAccountName: uniffy-worker-egress
       automountServiceAccountToken: false
-      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      # Service variables of the cluster would overwrite settings such as UNIFFY_VALKEY_PORT.
       enableServiceLinks: false
       terminationGracePeriodSeconds: 315
       securityContext:
@@ -2024,7 +2026,7 @@ spec:
         - name: wait-for-schema
           image: registry.example.com/uniffy/uniffy:0.0.10@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
           imagePullPolicy: IfNotPresent
-          args: [python, -m, uniffy, --check-schema, --wait, "600"]
+          args: [python, -m, uniffy, check-schema, --wait, "600"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -2038,18 +2040,18 @@ spec:
               value: "verify-full"
             - name: PGSSLROOTCERT
               value: "/etc/uniffy/ca/postgres/ca.crt"
-            - name: POSTGRES_DB
+            - name: UNIFFY_POSTGRES_DATABASE
               value: "uniffy"
-            - name: POSTGRES_HOST
+            - name: UNIFFY_POSTGRES_HOST
               value: "postgres-rw.data.svc"
-            - name: POSTGRES_PASSWORD
+            - name: UNIFFY_POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  key: POSTGRES_PASSWORD_EGRESS
+                  key: UNIFFY_POSTGRES_PASSWORD_EGRESS
                   name: uniffy-secret
-            - name: POSTGRES_PORT
+            - name: UNIFFY_POSTGRES_PORT
               value: "5432"
-            - name: POSTGRES_USER
+            - name: UNIFFY_POSTGRES_USER
               value: "uniffy_egress"
           volumeMounts:
             - name: tmp
@@ -2065,7 +2067,8 @@ spec:
             - python
             - -m
             - uniffy
-            - --worker-egress
+            - start
+            - worker-egress
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -2099,98 +2102,98 @@ spec:
             - configMapRef:
                 name: uniffy-config
           env:
-            - name: APP_MASTER_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: APP_MASTER_KEY
-                  name: uniffy-secret
             - name: AWS_CA_BUNDLE
               value: "/etc/uniffy/ca/storage/ca.crt"
-            - name: EGRESS_WORKER_METRICS_PORT
-              value: "9092"
-            - name: ENVIRONMENT
-              value: "production"
-            - name: GOOGLE_CALENDAR_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  key: GOOGLE_CALENDAR_CLIENT_SECRET
-                  name: uniffy-secret
             - name: HTTPS_PROXY
               valueFrom:
                 secretKeyRef:
                   key: HTTPS_PROXY
                   name: proxy-credentials
-            - name: LOG_FORMAT
-              value: "json"
-            - name: MEILISEARCH_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: MEILISEARCH_API_KEY
-                  name: uniffy-secret
-            - name: MEILISEARCH_INDEX_NAME
-              value: "uniffy"
-            - name: MEILISEARCH_URL
-              value: "http://meilisearch.data.svc:7700"
-            - name: MICROSOFT_CALENDAR_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  key: MICROSOFT_CALENDAR_CLIENT_SECRET
-                  name: uniffy-secret
             - name: PGSSLMODE
               value: "verify-full"
             - name: PGSSLROOTCERT
               value: "/etc/uniffy/ca/postgres/ca.crt"
-            - name: POSTGRES_DB
-              value: "uniffy"
-            - name: POSTGRES_HOST
-              value: "postgres-rw.data.svc"
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: POSTGRES_PASSWORD_EGRESS
-                  name: uniffy-secret
-            - name: POSTGRES_PORT
-              value: "5432"
-            - name: POSTGRES_USER
-              value: "uniffy_egress"
-            - name: S3_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_ACCESS_KEY_EGRESS
-                  name: uniffy-secret
-            - name: S3_BUCKET_NAME
-              value: "uniffy-files"
-            - name: S3_ENDPOINT_URL
-              value: "https://storage.data.svc:9000"
-            - name: S3_REGION
-              value: "us-east-1"
-            - name: S3_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_SECRET_KEY_EGRESS
-                  name: uniffy-secret
-            - name: S3_USE_SSL
-              value: "true"
-            - name: STRIPE_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: STRIPE_API_KEY
-                  name: uniffy-secret
             - name: UNIFFY_BASE_URL
               value: "https://uniffy.example.com"
-            - name: VALKEY_DATABASE
-              value: "0"
-            - name: VALKEY_HOST
-              value: "uniffy-valkey"
-            - name: VALKEY_PASSWORD
+            - name: UNIFFY_ENVIRONMENT
+              value: "production"
+            - name: UNIFFY_GOOGLE_CALENDAR_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  key: VALKEY_PASSWORD_EGRESS
+                  key: UNIFFY_GOOGLE_CALENDAR_CLIENT_SECRET
+                  name: uniffy-secret
+            - name: UNIFFY_LOG_FORMAT
+              value: "json"
+            - name: UNIFFY_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MASTER_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_MEILISEARCH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MEILISEARCH_API_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_MEILISEARCH_INDEX_NAME
+              value: "uniffy"
+            - name: UNIFFY_MEILISEARCH_URL
+              value: "http://meilisearch.data.svc:7700"
+            - name: UNIFFY_MICROSOFT_CALENDAR_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MICROSOFT_CALENDAR_CLIENT_SECRET
+                  name: uniffy-secret
+            - name: UNIFFY_POSTGRES_DATABASE
+              value: "uniffy"
+            - name: UNIFFY_POSTGRES_HOST
+              value: "postgres-rw.data.svc"
+            - name: UNIFFY_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_POSTGRES_PASSWORD_EGRESS
+                  name: uniffy-secret
+            - name: UNIFFY_POSTGRES_PORT
+              value: "5432"
+            - name: UNIFFY_POSTGRES_USER
+              value: "uniffy_egress"
+            - name: UNIFFY_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_ACCESS_KEY_EGRESS
+                  name: uniffy-secret
+            - name: UNIFFY_S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: UNIFFY_S3_ENDPOINT_URL
+              value: "https://storage.data.svc:9000"
+            - name: UNIFFY_S3_REGION
+              value: "us-east-1"
+            - name: UNIFFY_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_SECRET_KEY_EGRESS
+                  name: uniffy-secret
+            - name: UNIFFY_S3_USE_SSL
+              value: "true"
+            - name: UNIFFY_STRIPE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_STRIPE_API_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_VALKEY_DATABASE
+              value: "0"
+            - name: UNIFFY_VALKEY_HOST
+              value: "uniffy-valkey"
+            - name: UNIFFY_VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_VALKEY_PASSWORD_EGRESS
                   name: uniffy-valkey
-            - name: VALKEY_PORT
+            - name: UNIFFY_VALKEY_PORT
               value: "6379"
-            - name: VALKEY_USERNAME
+            - name: UNIFFY_VALKEY_USERNAME
               value: "uniffy-egress"
+            - name: UNIFFY_WORKER_EGRESS_METRICS_PORT
+              value: "9092"
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -2248,13 +2251,13 @@ spec:
         app.kubernetes.io/part-of: uniffy
         team: platform
       annotations:
-        checksum/config: 1de0dccea1a4ec3d1c39cadfac7d2f29e9efeb82699529d060abc0e00471a1ca
+        checksum/config: c702a0395a230a7ef943cf58497dc8d1fadb36437393d9c32397b210e58f590c
         checksum/valkey-secret: generated
         example.com/reload: "true"
     spec:
       serviceAccountName: uniffy-worker-media
       automountServiceAccountToken: false
-      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      # Service variables of the cluster would overwrite settings such as UNIFFY_VALKEY_PORT.
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60
       securityContext:
@@ -2287,7 +2290,8 @@ spec:
             - python
             - -m
             - uniffy
-            - --worker-media
+            - start
+            - worker-media
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -2326,51 +2330,51 @@ spec:
           env:
             - name: AWS_CA_BUNDLE
               value: "/etc/uniffy/ca/storage/ca.crt"
-            - name: ENVIRONMENT
-              value: "production"
-            - name: LOG_FORMAT
-              value: "json"
-            - name: MEDIA_SCRATCH_DIRECTORY
-              value: "/var/lib/uniffy/media"
-            - name: MEDIA_SCRATCH_MAX_BYTES
-              value: "34359738368"
-            - name: MEDIA_WORKER_METRICS_PORT
-              value: "9093"
-            - name: S3_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_ACCESS_KEY_MEDIA
-                  name: uniffy-secret
-            - name: S3_BUCKET_NAME
-              value: "uniffy-files"
-            - name: S3_ENDPOINT_URL
-              value: "https://storage.data.svc:9000"
-            - name: S3_REGION
-              value: "us-east-1"
-            - name: S3_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_SECRET_KEY_MEDIA
-                  name: uniffy-secret
-            - name: S3_USE_SSL
-              value: "true"
             - name: TMPDIR
               value: "/var/lib/uniffy/media"
             - name: UNIFFY_BASE_URL
               value: "https://uniffy.example.com"
-            - name: VALKEY_DATABASE
-              value: "0"
-            - name: VALKEY_HOST
-              value: "uniffy-valkey"
-            - name: VALKEY_PASSWORD
+            - name: UNIFFY_ENVIRONMENT
+              value: "production"
+            - name: UNIFFY_LOG_FORMAT
+              value: "json"
+            - name: UNIFFY_MEDIA_SCRATCH_DIRECTORY
+              value: "/var/lib/uniffy/media"
+            - name: UNIFFY_MEDIA_SCRATCH_MAX_BYTES
+              value: "34359738368"
+            - name: UNIFFY_S3_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  key: VALKEY_PASSWORD_MEDIA
+                  key: UNIFFY_S3_ACCESS_KEY_MEDIA
+                  name: uniffy-secret
+            - name: UNIFFY_S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: UNIFFY_S3_ENDPOINT_URL
+              value: "https://storage.data.svc:9000"
+            - name: UNIFFY_S3_REGION
+              value: "us-east-1"
+            - name: UNIFFY_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_SECRET_KEY_MEDIA
+                  name: uniffy-secret
+            - name: UNIFFY_S3_USE_SSL
+              value: "true"
+            - name: UNIFFY_VALKEY_DATABASE
+              value: "0"
+            - name: UNIFFY_VALKEY_HOST
+              value: "uniffy-valkey"
+            - name: UNIFFY_VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_VALKEY_PASSWORD_MEDIA
                   name: uniffy-valkey
-            - name: VALKEY_PORT
+            - name: UNIFFY_VALKEY_PORT
               value: "6379"
-            - name: VALKEY_USERNAME
+            - name: UNIFFY_VALKEY_USERNAME
               value: "uniffy-media"
+            - name: UNIFFY_WORKER_MEDIA_METRICS_PORT
+              value: "9093"
           volumeMounts:
             - name: tmp
               mountPath: /tmp
@@ -2486,32 +2490,32 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: uniffy-valkey
-                  key: VALKEY_PASSWORD_API
+                  key: UNIFFY_VALKEY_PASSWORD_API
             - name: PASSWORD_1
               valueFrom:
                 secretKeyRef:
                   name: uniffy-valkey
-                  key: VALKEY_PASSWORD_CORE
+                  key: UNIFFY_VALKEY_PASSWORD_CORE
             - name: PASSWORD_2
               valueFrom:
                 secretKeyRef:
                   name: uniffy-valkey
-                  key: VALKEY_PASSWORD_EGRESS
+                  key: UNIFFY_VALKEY_PASSWORD_EGRESS
             - name: PASSWORD_3
               valueFrom:
                 secretKeyRef:
                   name: uniffy-valkey
-                  key: VALKEY_PASSWORD_MEDIA
+                  key: UNIFFY_VALKEY_PASSWORD_MEDIA
             - name: PASSWORD_4
               valueFrom:
                 secretKeyRef:
                   name: uniffy-livekit
-                  key: LIVEKIT_VALKEY_PASSWORD
+                  key: UNIFFY_LIVEKIT_VALKEY_PASSWORD
             - name: PASSWORD_5
               valueFrom:
                 secretKeyRef:
                   name: uniffy-secret
-                  key: VALKEY_PASSWORD_EXPORTER
+                  key: UNIFFY_VALKEY_PASSWORD_EXPORTER
           volumeMounts:
             - name: config
               mountPath: /config
@@ -2600,7 +2604,7 @@ spec:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: uniffy-migrate-e1436ee2
+  name: uniffy-migrate-5195883a
   labels:
     app.kubernetes.io/component: migrate
     app.kubernetes.io/instance: uniffy
@@ -2621,7 +2625,7 @@ spec:
         app.kubernetes.io/part-of: uniffy
         team: platform
       annotations:
-        checksum/config: 1de0dccea1a4ec3d1c39cadfac7d2f29e9efeb82699529d060abc0e00471a1ca
+        checksum/config: c702a0395a230a7ef943cf58497dc8d1fadb36437393d9c32397b210e58f590c
         example.com/reload: "true"
     spec:
       restartPolicy: OnFailure
@@ -2643,7 +2647,7 @@ spec:
         - name: migrate
           image: registry.example.com/uniffy/uniffy:0.0.10@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
           imagePullPolicy: IfNotPresent
-          args: [python, -m, uniffy, --migrate]
+          args: [python, -m, uniffy, migrate]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -2659,75 +2663,75 @@ spec:
             - configMapRef:
                 name: uniffy-config
           env:
-            - name: APP_MASTER_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: APP_MASTER_KEY
-                  name: uniffy-secret
             - name: AWS_CA_BUNDLE
               value: "/etc/uniffy/ca/storage/ca.crt"
-            - name: ENVIRONMENT
-              value: "production"
-            - name: INITIAL_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: INITIAL_ADMIN_PASSWORD
-                  name: uniffy-secret
-                  optional: true
-            - name: INITIAL_PLATFORM_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: INITIAL_PLATFORM_ADMIN_PASSWORD
-                  name: uniffy-secret
-                  optional: true
-            - name: LOG_FORMAT
-              value: "json"
-            - name: MEILISEARCH_INDEX_NAME
-              value: "uniffy"
-            - name: MEILISEARCH_MASTER_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: MEILISEARCH_MASTER_KEY
-                  name: uniffy-secret
-            - name: MEILISEARCH_URL
-              value: "http://meilisearch.data.svc:7700"
             - name: PGSSLMODE
               value: "verify-full"
             - name: PGSSLROOTCERT
               value: "/etc/uniffy/ca/postgres/ca.crt"
-            - name: POSTGRES_DB
-              value: "uniffy"
-            - name: POSTGRES_HOST
-              value: "postgres-rw.data.svc"
-            - name: POSTGRES_MIGRATION_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: POSTGRES_MIGRATION_PASSWORD
-                  name: uniffy-secret
-            - name: POSTGRES_MIGRATION_USER
-              value: "uniffy_owner"
-            - name: POSTGRES_PORT
-              value: "5432"
-            - name: S3_ACCESS_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_ACCESS_KEY_MIGRATE
-                  name: uniffy-secret
-            - name: S3_BUCKET_NAME
-              value: "uniffy-files"
-            - name: S3_ENDPOINT_URL
-              value: "https://storage.data.svc:9000"
-            - name: S3_REGION
-              value: "us-east-1"
-            - name: S3_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  key: S3_SECRET_KEY_MIGRATE
-                  name: uniffy-secret
-            - name: S3_USE_SSL
-              value: "true"
             - name: UNIFFY_BASE_URL
               value: "https://uniffy.example.com"
+            - name: UNIFFY_ENVIRONMENT
+              value: "production"
+            - name: UNIFFY_INITIAL_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_INITIAL_ADMIN_PASSWORD
+                  name: uniffy-secret
+                  optional: true
+            - name: UNIFFY_INITIAL_PLATFORM_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_INITIAL_PLATFORM_ADMIN_PASSWORD
+                  name: uniffy-secret
+                  optional: true
+            - name: UNIFFY_LOG_FORMAT
+              value: "json"
+            - name: UNIFFY_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MASTER_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_MEILISEARCH_INDEX_NAME
+              value: "uniffy"
+            - name: UNIFFY_MEILISEARCH_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_MEILISEARCH_MASTER_KEY
+                  name: uniffy-secret
+            - name: UNIFFY_MEILISEARCH_URL
+              value: "http://meilisearch.data.svc:7700"
+            - name: UNIFFY_POSTGRES_DATABASE
+              value: "uniffy"
+            - name: UNIFFY_POSTGRES_HOST
+              value: "postgres-rw.data.svc"
+            - name: UNIFFY_POSTGRES_MIGRATION_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_POSTGRES_MIGRATION_PASSWORD
+                  name: uniffy-secret
+            - name: UNIFFY_POSTGRES_MIGRATION_USER
+              value: "uniffy_owner"
+            - name: UNIFFY_POSTGRES_PORT
+              value: "5432"
+            - name: UNIFFY_S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_ACCESS_KEY_MIGRATE
+                  name: uniffy-secret
+            - name: UNIFFY_S3_BUCKET_NAME
+              value: "uniffy-files"
+            - name: UNIFFY_S3_ENDPOINT_URL
+              value: "https://storage.data.svc:9000"
+            - name: UNIFFY_S3_REGION
+              value: "us-east-1"
+            - name: UNIFFY_S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: UNIFFY_S3_SECRET_KEY_MIGRATE
+                  name: uniffy-secret
+            - name: UNIFFY_S3_USE_SSL
+              value: "true"
           volumeMounts:
             - name: tmp
               mountPath: /tmp

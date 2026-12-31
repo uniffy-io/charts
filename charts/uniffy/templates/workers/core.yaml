@@ -5,12 +5,12 @@
   "process" "core"
   "image" "backend"
   "uid" 10001
-  "command" (list "python" "-m" "uniffy" "--worker-core")
+  "command" (list "python" "-m" "uniffy" "start" "worker-core")
   "port" 9091
   "portName" "metrics"
   "probe" "/metrics"
   "grace" 30
   "waitForSchema" true
   "tmpSize" "1Gi"
-  "env" (dict "CORE_WORKER_METRICS_PORT" 9091)
+  "env" (dict "UNIFFY_WORKER_CORE_METRICS_PORT" 9091)
 ) }}

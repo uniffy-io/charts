@@ -6,7 +6,7 @@
   "process" "media"
   "image" "media"
   "uid" 10001
-  "command" (list "python" "-m" "uniffy" "--worker-media")
+  "command" (list "python" "-m" "uniffy" "start" "worker-media")
   "port" 9093
   "portName" "metrics"
   "probe" "/metrics"
@@ -14,8 +14,8 @@
   "tmpSize" "256Mi"
   "scratchSizeGiB" $scratch
   "env" (dict
-    "MEDIA_WORKER_METRICS_PORT" 9093
-    "MEDIA_SCRATCH_DIRECTORY" "/var/lib/uniffy/media"
-    "MEDIA_SCRATCH_MAX_BYTES" (printf "%d" (mul $scratch 1073741824))
+    "UNIFFY_WORKER_MEDIA_METRICS_PORT" 9093
+    "UNIFFY_MEDIA_SCRATCH_DIRECTORY" "/var/lib/uniffy/media"
+    "UNIFFY_MEDIA_SCRATCH_MAX_BYTES" (printf "%d" (mul $scratch 1073741824))
     "TMPDIR" "/var/lib/uniffy/media")
 ) }}

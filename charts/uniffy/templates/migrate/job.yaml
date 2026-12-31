@@ -18,7 +18,7 @@ spec:
     - name: migrate
       image: {{ include "uniffy.appImage" (dict "root" . "image" "backend") }}
       imagePullPolicy: {{ .Values.image.pullPolicy }}
-      args: [python, -m, uniffy, --migrate]
+      args: [python, -m, uniffy, migrate]
       securityContext: {{- include "uniffy.containerSecurity" . | nindent 8 }}
       resources: {{- toYaml $workload.resources | nindent 8 }}
       envFrom:

@@ -12,62 +12,62 @@ import yaml
 from chart import CHART, EXPECTED, VALUE_SETS, VALUES, containers, find, helm, pods, render, render_text, secrets_of
 
 STORES = {
-    "postgres": {"POSTGRES_PASSWORD"},
-    "valkey": {"VALKEY_PASSWORD"},
-    "storage": {"S3_ACCESS_KEY", "S3_SECRET_KEY"},
-    "search": {"MEILISEARCH_API_KEY"},
+    "postgres": {"UNIFFY_POSTGRES_PASSWORD"},
+    "valkey": {"UNIFFY_VALKEY_PASSWORD"},
+    "storage": {"UNIFFY_S3_ACCESS_KEY", "UNIFFY_S3_SECRET_KEY"},
+    "search": {"UNIFFY_MEILISEARCH_API_KEY"},
 }
 ALL_STORES = set().union(*STORES.values())
 # Written out by hand, so that a change of files/process-access.yaml must be made twice.
 ACCESS = {
     ("backend", "wait-for-schema"): STORES["postgres"],
     ("backend", "backend"): ALL_STORES
-    | {"APP_MASTER_KEY", "JWT_SECRET_KEY", "LIVEKIT_API_SECRET", "TURN_SHARED_SECRET", "STRIPE_WEBHOOK_SECRET"},
+    | {"UNIFFY_MASTER_KEY", "UNIFFY_JWT_SECRET_KEY", "UNIFFY_LIVEKIT_API_SECRET", "UNIFFY_TURN_SHARED_SECRET", "UNIFFY_STRIPE_WEBHOOK_SECRET"},
     ("worker-core", "wait-for-schema"): STORES["postgres"],
     ("worker-core", "worker-core"): ALL_STORES
-    | {"APP_MASTER_KEY", "JWT_SECRET_KEY", "LIVEKIT_API_SECRET", "SMTP_PASSWORD"},
+    | {"UNIFFY_MASTER_KEY", "UNIFFY_JWT_SECRET_KEY", "UNIFFY_LIVEKIT_API_SECRET", "UNIFFY_SMTP_PASSWORD"},
     ("worker-egress", "wait-for-schema"): STORES["postgres"],
     ("worker-egress", "worker-egress"): ALL_STORES
     | {
-        "APP_MASTER_KEY",
-        "STRIPE_API_KEY",
-        "GOOGLE_CALENDAR_CLIENT_SECRET",
-        "MICROSOFT_CALENDAR_CLIENT_SECRET",
+        "UNIFFY_MASTER_KEY",
+        "UNIFFY_STRIPE_API_KEY",
+        "UNIFFY_GOOGLE_CALENDAR_CLIENT_SECRET",
+        "UNIFFY_MICROSOFT_CALENDAR_CLIENT_SECRET",
         "HTTPS_PROXY",
     },
     ("worker-media", "worker-media"): STORES["valkey"] | STORES["storage"],
     ("migrate", "migrate"): STORES["storage"]
     | {
-        "POSTGRES_MIGRATION_PASSWORD",
-        "MEILISEARCH_MASTER_KEY",
-        "APP_MASTER_KEY",
-        "INITIAL_ADMIN_PASSWORD",
-        "INITIAL_PLATFORM_ADMIN_PASSWORD",
+        "UNIFFY_POSTGRES_MIGRATION_PASSWORD",
+        "UNIFFY_MEILISEARCH_MASTER_KEY",
+        "UNIFFY_MASTER_KEY",
+        "UNIFFY_INITIAL_ADMIN_PASSWORD",
+        "UNIFFY_INITIAL_PLATFORM_ADMIN_PASSWORD",
     },
     ("frontend", "frontend"): set(),
     ("test", "test"): set(),
-    ("livekit", "livekit"): {"LIVEKIT_API_SECRET", "REDIS_PASSWORD"},
+    ("livekit", "livekit"): {"UNIFFY_LIVEKIT_API_SECRET", "REDIS_PASSWORD"},
     ("valkey", "valkey"): set(),
-    ("postgres", "setup"): {"POSTGRES_MIGRATION_PASSWORD", "POSTGRES_PASSWORD_API", "POSTGRES_PASSWORD_CORE", "POSTGRES_PASSWORD_EGRESS"},
+    ("postgres", "setup"): {"UNIFFY_POSTGRES_MIGRATION_PASSWORD", "UNIFFY_POSTGRES_PASSWORD_API", "UNIFFY_POSTGRES_PASSWORD_CORE", "UNIFFY_POSTGRES_PASSWORD_EGRESS"},
     ("postgres", "postgres"): set(),
-    ("storage", "setup"): {f"S3_SECRET_KEY_{process}" for process in ("API", "CORE", "EGRESS", "MEDIA", "MIGRATE")},
+    ("storage", "setup"): {f"UNIFFY_S3_SECRET_KEY_{process}" for process in ("API", "CORE", "EGRESS", "MEDIA", "MIGRATE")},
     ("storage", "storage"): set(),
     ("search", "setup"): {"MEILI_MASTER_KEY"},
     ("search", "search"): {"MEILI_MASTER_KEY"},
 }
 # The logins at the storage of the chart have fixed names.
-FIXED_NAMES = {"S3_ACCESS_KEY"}
+FIXED_NAMES = {"UNIFFY_S3_ACCESS_KEY"}
 CALLS = ("calls.enabled=true",)
 EXTERNAL_LIVEKIT = ("calls.enabled=true", "livekit.enabled=false")
 DIRECT = ("calls.enabled=true", "calls.media.externalIP=203.0.113.10")
 OPTIONAL_FEATURES = {
-    "LIVEKIT_API_SECRET",
-    "TURN_SHARED_SECRET",
-    "STRIPE_WEBHOOK_SECRET",
-    "STRIPE_API_KEY",
-    "SMTP_PASSWORD",
-    "GOOGLE_CALENDAR_CLIENT_SECRET",
-    "MICROSOFT_CALENDAR_CLIENT_SECRET",
+    "UNIFFY_LIVEKIT_API_SECRET",
+    "UNIFFY_TURN_SHARED_SECRET",
+    "UNIFFY_STRIPE_WEBHOOK_SECRET",
+    "UNIFFY_STRIPE_API_KEY",
+    "UNIFFY_SMTP_PASSWORD",
+    "UNIFFY_GOOGLE_CALENDAR_CLIENT_SECRET",
+    "UNIFFY_MICROSOFT_CALENDAR_CLIENT_SECRET",
     "HTTPS_PROXY",
 }
 
@@ -97,10 +97,10 @@ class SecretAccess(unittest.TestCase):
 
     def test_a_feature_that_is_off_brings_no_secret(self) -> None:
         self.assert_access("minimal", OPTIONAL_FEATURES)
-        self.assert_access("shared-logins", OPTIONAL_FEATURES - {"LIVEKIT_API_SECRET"})
-        self.assert_access("direct-calls", OPTIONAL_FEATURES - {"LIVEKIT_API_SECRET"})
-        self.assert_access("calls", OPTIONAL_FEATURES - {"LIVEKIT_API_SECRET"})
-        self.assert_access("lab", OPTIONAL_FEATURES - {"LIVEKIT_API_SECRET"} | FIXED_NAMES)
+        self.assert_access("shared-logins", OPTIONAL_FEATURES - {"UNIFFY_LIVEKIT_API_SECRET"})
+        self.assert_access("direct-calls", OPTIONAL_FEATURES - {"UNIFFY_LIVEKIT_API_SECRET"})
+        self.assert_access("calls", OPTIONAL_FEATURES - {"UNIFFY_LIVEKIT_API_SECRET"})
+        self.assert_access("lab", OPTIONAL_FEATURES - {"UNIFFY_LIVEKIT_API_SECRET"} | FIXED_NAMES)
 
     def test_separate_logins_never_share_a_key(self) -> None:
         owners: dict[str, set[str]] = {}
@@ -122,7 +122,7 @@ class SecretAccess(unittest.TestCase):
 
     def test_names_are_unique_and_known(self) -> None:
         access = yaml.safe_load((CHART / "files" / "process-access.yaml").read_text())
-        known = set(access["chartOwned"]) | set(access["secretKeys"]) | {"DB_POOL_SIZE", "HTTPS_PROXY"}
+        known = set(access["chartOwned"]) | set(access["secretKeys"]) | {"UNIFFY_POSTGRES_POOL_SIZE", "HTTPS_PROXY"}
         for name in VALUE_SETS:
             for component, pod in pods(render(name)).items():
                 if component in {"postgres", "storage", "search", "valkey", "livekit", "test"}:
@@ -222,7 +222,7 @@ class Behaviour(unittest.TestCase):
             return find(items, "Job", "uniffy-migrate")["metadata"]["name"]
 
         self.assertEqual(job(), job())
-        self.assertNotEqual(job(), job("--set-string", "config.DEFAULT_ORG_NAME=Acme"))
+        self.assertNotEqual(job(), job("--set-string", "config.UNIFFY_INITIAL_ORG_NAME=Acme"))
         self.assertNotEqual(job(), job("--set", "image.tag=9.9.9"))
 
     def test_long_names_fit_into_labels(self) -> None:
@@ -258,9 +258,9 @@ class OwnStores(unittest.TestCase):
 
     def test_every_process_gets_the_address_and_its_own_login(self) -> None:
         expected = {
-            "POSTGRES_HOST": "uniffy-postgres", "POSTGRES_PORT": "5432", "POSTGRES_DB": "uniffy", "PGSSLMODE": "disable",
-            "S3_ENDPOINT_URL": "http://uniffy-storage:9000", "S3_BUCKET_NAME": "uniffy-files", "S3_USE_SSL": "false", "S3_REGION": "us-east-1",
-            "MEILISEARCH_URL": "http://uniffy-search:7700", "MEILISEARCH_INDEX_NAME": "uniffy",
+            "UNIFFY_POSTGRES_HOST": "uniffy-postgres", "UNIFFY_POSTGRES_PORT": "5432", "UNIFFY_POSTGRES_DATABASE": "uniffy", "PGSSLMODE": "disable",
+            "UNIFFY_S3_ENDPOINT_URL": "http://uniffy-storage:9000", "UNIFFY_S3_BUCKET_NAME": "uniffy-files", "UNIFFY_S3_USE_SSL": "false", "UNIFFY_S3_REGION": "us-east-1",
+            "UNIFFY_MEILISEARCH_URL": "http://uniffy-search:7700", "UNIFFY_MEILISEARCH_INDEX_NAME": "uniffy",
         }
         logins = {}
         for component, pod in pods(render("lab")).items():
@@ -269,7 +269,7 @@ class OwnStores(unittest.TestCase):
                 for name in expected.keys() & env.keys():
                     self.assertEqual(env[name], expected[name])
                 self.assertNotIn("PGSSLROOTCERT", env)
-                for name in {"POSTGRES_USER", "POSTGRES_MIGRATION_USER", "S3_ACCESS_KEY"} & env.keys():
+                for name in {"UNIFFY_POSTGRES_USER", "UNIFFY_POSTGRES_MIGRATION_USER", "UNIFFY_S3_ACCESS_KEY"} & env.keys():
                     logins.setdefault(component, set()).add(env[name])
         self.assertEqual(
             logins,
@@ -329,11 +329,11 @@ class OwnStores(unittest.TestCase):
 
 class GeneratedSecrets(unittest.TestCase):
     SECRETS = {
-        "valkey": {"VALKEY_PASSWORD_API", "VALKEY_PASSWORD_CORE", "VALKEY_PASSWORD_EGRESS", "VALKEY_PASSWORD_MEDIA"},
-        "livekit": {"LIVEKIT_API_SECRET", "LIVEKIT_VALKEY_PASSWORD"},
-        "postgres": {"POSTGRES_MIGRATION_PASSWORD", "POSTGRES_PASSWORD_API", "POSTGRES_PASSWORD_CORE", "POSTGRES_PASSWORD_EGRESS"},
-        "storage": {f"S3_SECRET_KEY_{process}" for process in ("API", "CORE", "EGRESS", "MEDIA", "MIGRATE")},
-        "search": {"MEILISEARCH_MASTER_KEY", "MEILISEARCH_API_KEY"},
+        "valkey": {"UNIFFY_VALKEY_PASSWORD_API", "UNIFFY_VALKEY_PASSWORD_CORE", "UNIFFY_VALKEY_PASSWORD_EGRESS", "UNIFFY_VALKEY_PASSWORD_MEDIA"},
+        "livekit": {"UNIFFY_LIVEKIT_API_SECRET", "UNIFFY_LIVEKIT_VALKEY_PASSWORD"},
+        "postgres": {"UNIFFY_POSTGRES_MIGRATION_PASSWORD", "UNIFFY_POSTGRES_PASSWORD_API", "UNIFFY_POSTGRES_PASSWORD_CORE", "UNIFFY_POSTGRES_PASSWORD_EGRESS"},
+        "storage": {f"UNIFFY_S3_SECRET_KEY_{process}" for process in ("API", "CORE", "EGRESS", "MEDIA", "MIGRATE")},
+        "search": {"UNIFFY_MEILISEARCH_MASTER_KEY", "UNIFFY_MEILISEARCH_API_KEY"},
     }
     USERS = {
         "valkey": {"backend", "worker-core", "worker-egress", "worker-media", "valkey"},
@@ -364,7 +364,7 @@ class GeneratedSecrets(unittest.TestCase):
         secret = {name: base64.b64decode(value) for name, value in find(self.items(), "Secret", "uniffy-search")["data"].items()}
         (script,) = pods(render("lab"))["search"]["initContainers"][0]["args"]
         (key,) = [json.loads(line.split("'")[1]) for line in script.splitlines() if "--data-binary" in line]
-        self.assertEqual(secret["MEILISEARCH_API_KEY"].decode(), hmac.new(secret["MEILISEARCH_MASTER_KEY"], key["uid"].encode(), "sha256").hexdigest())
+        self.assertEqual(secret["UNIFFY_MEILISEARCH_API_KEY"].decode(), hmac.new(secret["UNIFFY_MEILISEARCH_MASTER_KEY"], key["uid"].encode(), "sha256").hexdigest())
 
     def test_a_new_secret_restarts_exactly_its_users(self) -> None:
         def checksums(name: str, *args: str) -> dict[str, str]:
@@ -405,9 +405,9 @@ class GeneratedSecrets(unittest.TestCase):
         items = self.items("--set", "valkey.enabled=false,valkey.external.host=cache,postgres.enabled=false,postgres.external.host=db,storage.enabled=false,storage.external.endpoint=http://s3,search.enabled=false,search.external.url=http://search")
         self.assertEqual([i["metadata"]["name"] for i in items if i["kind"] == "Secret"], ["uniffy-livekit"])
         env = {e["name"]: e for e in pods(items)["worker-media"]["containers"][0]["env"]}
-        self.assertEqual(env["VALKEY_PASSWORD"]["valueFrom"]["secretKeyRef"], {"name": "uniffy-secret", "key": "VALKEY_PASSWORD_MEDIA"})
+        self.assertEqual(env["UNIFFY_VALKEY_PASSWORD"]["valueFrom"]["secretKeyRef"], {"name": "uniffy-secret", "key": "UNIFFY_VALKEY_PASSWORD_MEDIA"})
         env = {e["name"]: e for e in pods(items)["backend"]["containers"][0]["env"]}
-        own = {"POSTGRES_PASSWORD": "POSTGRES_PASSWORD_API", "S3_ACCESS_KEY": "S3_ACCESS_KEY_API", "S3_SECRET_KEY": "S3_SECRET_KEY_API", "MEILISEARCH_API_KEY": "MEILISEARCH_API_KEY"}
+        own = {"UNIFFY_POSTGRES_PASSWORD": "UNIFFY_POSTGRES_PASSWORD_API", "UNIFFY_S3_ACCESS_KEY": "UNIFFY_S3_ACCESS_KEY_API", "UNIFFY_S3_SECRET_KEY": "UNIFFY_S3_SECRET_KEY_API", "UNIFFY_MEILISEARCH_API_KEY": "UNIFFY_MEILISEARCH_API_KEY"}
         for name, key in own.items():
             self.assertEqual(env[name]["valueFrom"]["secretKeyRef"], {"name": "uniffy-secret", "key": key})
 
@@ -441,12 +441,12 @@ class Calls(unittest.TestCase):
     def test_livekit_has_its_own_login_on_every_valkey(self) -> None:
         own = {"valkey.enabled": "false", "valkey.external.host": "cache", "valkey.external.livekitDatabase": "3"}
         cases = (
-            ({}, ("uniffy-valkey:6379", 1, "livekit"), ("uniffy-livekit", "LIVEKIT_VALKEY_PASSWORD")),
-            (own, ("cache:6379", 3, "livekit"), ("uniffy-secret", "LIVEKIT_VALKEY_PASSWORD")),
+            ({}, ("uniffy-valkey:6379", 1, "livekit"), ("uniffy-livekit", "UNIFFY_LIVEKIT_VALKEY_PASSWORD")),
+            (own, ("cache:6379", 3, "livekit"), ("uniffy-secret", "UNIFFY_LIVEKIT_VALKEY_PASSWORD")),
             (
                 own | {"valkey.external.credentials": "shared", "valkey.external.username": "app"},
                 ("cache:6379", 3, "app"),
-                ("uniffy-secret", "VALKEY_PASSWORD"),
+                ("uniffy-secret", "UNIFFY_VALKEY_PASSWORD"),
             ),
         )
         for settings, server, password in cases:
@@ -461,7 +461,7 @@ class Calls(unittest.TestCase):
 
     def test_calls_need_no_address(self) -> None:
         items = self.items("minimal", *CALLS)
-        self.assertEqual(self.api_env(items)["LIVEKIT_TURN_URLS"], "turn:uniffy.example.com:443?transport=udp")
+        self.assertEqual(self.api_env(items)["UNIFFY_LIVEKIT_TURN_URLS"], "turn:uniffy.example.com:443?transport=udp")
         port = self.media_service(items)
         self.assertEqual({name: (p["protocol"], p["port"]) for name, p in port.items()}, {"media-udp": ("UDP", 443)})
         self.assertEqual(find(items, "Service", "uniffy-livekit-media")["spec"]["type"], "LoadBalancer")
@@ -477,8 +477,8 @@ class Calls(unittest.TestCase):
         self.assertEqual(livekit_config(render("calls"))["turn"]["allow_restricted_peer_cidrs"], ["10.42.0.0/16"])
 
     def test_a_setting_of_yours_is_never_filled_in(self) -> None:
-        text = helm("minimal", "--set", "calls.enabled=true", "--set-string", "livekit.config.region=$(LIVEKIT_API_SECRET)").stdout
-        self.assertIn("region: $$(LIVEKIT_API_SECRET)", text)
+        text = helm("minimal", "--set", "calls.enabled=true", "--set-string", "livekit.config.region=$(UNIFFY_LIVEKIT_API_SECRET)").stdout
+        self.assertIn("region: $$(UNIFFY_LIVEKIT_API_SECRET)", text)
 
     def test_a_relay_to_every_pod_is_named_in_the_notes(self) -> None:
         def notes(*settings: str) -> str:
@@ -494,7 +494,7 @@ class Calls(unittest.TestCase):
     def test_every_way_in(self) -> None:
         items = render("calls")
         self.assertEqual(
-            self.api_env(items)["LIVEKIT_TURN_URLS"].split(","),
+            self.api_env(items)["UNIFFY_LIVEKIT_TURN_URLS"].split(","),
             [
                 "turn:calls.example.com:443?transport=udp",
                 "turn:calls.example.com:443?transport=tcp",
@@ -512,9 +512,9 @@ class Calls(unittest.TestCase):
         for component, pod in pods(render("calls")).items():
             for container in containers(pod):
                 names = [env["name"] for env in container.get("env", [])]
-                self.assertEqual("LIVEKIT_TURN_URLS" in names, (component, container["name"]) == ("backend", "backend"))
+                self.assertEqual("UNIFFY_LIVEKIT_TURN_URLS" in names, (component, container["name"]) == ("backend", "backend"))
         for name in ("full", "direct-calls", "shared-logins"):
-            self.assertNotIn("LIVEKIT_TURN_URLS", self.api_env(render(name)))
+            self.assertNotIn("UNIFFY_LIVEKIT_TURN_URLS", self.api_env(render(name)))
 
     def test_pods_pass_on_calls_only_to_livekit(self) -> None:
         policy = self.livekit_policy(render("calls"))
@@ -529,7 +529,7 @@ class Calls(unittest.TestCase):
                 env = {e["name"]: e for e in pods(render(name))["livekit"]["containers"][0]["env"]}
                 self.assertIn("NODE_IP", env)
         self.assertEqual(livekit_config(render("direct-calls"))["rtc"]["stun_servers"], ["203.0.113.10:3478"])
-        self.assertIn("TURN_SERVER_URLS", self.api_env(render("full")))
+        self.assertIn("UNIFFY_TURN_URLS", self.api_env(render("full")))
 
     def test_stun_address_is_never_the_media_address(self) -> None:
         # Chromium drops all media from an address that it knows as a STUN server.
@@ -598,7 +598,7 @@ class Calls(unittest.TestCase):
     def test_node_port_by_name(self) -> None:
         items = self.items("minimal", *CALLS, "calls.media.type=NodePort", "calls.media.udpPort=30782")
         self.assertEqual(self.media_service(items)["media-udp"]["nodePort"], 30782)
-        self.assertEqual(self.api_env(items)["LIVEKIT_TURN_URLS"], "turn:uniffy.example.com:30782?transport=udp")
+        self.assertEqual(self.api_env(items)["UNIFFY_LIVEKIT_TURN_URLS"], "turn:uniffy.example.com:30782?transport=udp")
 
     def test_a_turn_server_reaches_a_port_that_browsers_accept(self) -> None:
         # Browsers refuse ports below 1024 on private addresses, and a pod has one.
@@ -670,12 +670,14 @@ class Refusals(unittest.TestCase):
         (("valkey.extraUsers[0].name=livekit",), "valkey/extraUsers/0/name"),
         ((*DIRECT, "livekit.config.keys.a=b"), "livekit.config.keys is set by the chart"),
         ((*DIRECT, "livekit.config.rtc.udp_port=1"), "livekit.config.rtc.udp_port is set by the chart"),
-        (("config.JWT_SECRET_KEY=x",), "config.JWT_SECRET_KEY is a credential"),
-        (("config.POSTGRES_HOST=x",), "config.POSTGRES_HOST is set by the chart"),
-        (("workerMedia.env.APP_MASTER_KEY=x",), "workerMedia.env.APP_MASTER_KEY is a credential"),
+        (("config.UNIFFY_JWT_SECRET_KEY=x",), "config.UNIFFY_JWT_SECRET_KEY is a credential"),
+        (("config.UNIFFY_POSTGRES_HOST=x",), "config.UNIFFY_POSTGRES_HOST is set by the chart"),
+        (("config.SMTP_HOST=x",), "config.SMTP_HOST is no setting of Uniffy"),
+        (("config.ENVIRONMENT=x",), "Their names start with UNIFFY_"),
+        (("workerMedia.env.UNIFFY_MASTER_KEY=x",), "workerMedia.env.UNIFFY_MASTER_KEY is a credential"),
         (
-            ("configSecrets[0].name=a", "configSecrets[0].keys[0]=APP_MASTER_KEY", "configSecrets[0].processes[0]=media"),
-            "APP_MASTER_KEY is already handled",
+            ("configSecrets[0].name=a", "configSecrets[0].keys[0]=UNIFFY_MASTER_KEY", "configSecrets[0].processes[0]=media"),
+            "UNIFFY_MASTER_KEY is already handled",
         ),
         (("gateway.enabled=false", "operatorApi.allowedCIDRs[0]=192.0.2.0/24"), "needs gateway.enabled"),
         (("backend.replica=2",), "additional properties 'replica' not allowed"),
