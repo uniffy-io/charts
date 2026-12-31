@@ -34,7 +34,9 @@ class Repository(unittest.TestCase):
         shutil.copytree(CHART, self.chart)
         shutil.copy(REAL / "LICENSE", self.root)
         clean = {"PR_NUMBER": "", "GITHUB_ACTIONS": ""}
-        for patch in (mock.patch.object(release, "ROOT", self.root), mock.patch.dict(os.environ, GIT | clean)):
+        # Descriptions on GitHub by number of the pull request.
+        self.descriptions: dict[str, str] = {}
+        for patch in (mock.patch.object(release, "ROOT", self.root), mock.patch.object(release, "description", lambda number: self.descriptions.get(number, "")), mock.patch.dict(os.environ, GIT | clean)):
             patch.start()
             self.addCleanup(patch.stop)
         self.set_version("0.1.0")
@@ -177,6 +179,16 @@ class Notes(Repository):
             with self.subTest(part):
                 self.assertIn(part, text)
         self.assertNotIn("Install Uniffy.", text)
+
+    def test_a_message_that_was_changed_during_the_merge(self) -> None:
+        self.git("tag", "uniffy-0.1.0")
+        self.edit("values.yaml", "waitSeconds: 600", "waitSeconds: 601")
+        self.set_version("0.1.1")
+        self.commit("[FIX] Wait longer (#4)", "* Reworded by hand.")
+        self.descriptions["4"] = NOTES.format(section="Bug fixes", entry="Wait longer.")
+        text = release.notes("uniffy", None, None)
+        self.assertIn("### Bug fixes\n\n- Wait longer. ([#4]", text)
+        self.assertNotIn("Other changes", text)
 
     def test_the_first_release(self) -> None:
         text = release.notes("uniffy", None, None)
