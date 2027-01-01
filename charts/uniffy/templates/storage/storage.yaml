@@ -96,7 +96,7 @@ volumes:
 {{- range $process, $row := (include "uniffy.access" . | fromYaml).processes }}
 {{- if has "storage" $row.stores }}
 {{- $user := printf "uniffy-%s" $process }}
-{{- $users = append $users (dict "name" $user "secretKey" (printf "S3_SECRET_KEY_%s" $row.suffix)) }}
+{{- $users = append $users (dict "name" $user "secretKey" (printf "UNIFFY_S3_SECRET_KEY_%s" $row.suffix)) }}
 {{- $_ := set $files (printf "%s.json" $user) ($.Files.Get (printf "files/storage/%s.json" $user)) }}
 {{- end }}
 {{- end }}

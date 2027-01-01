@@ -114,10 +114,10 @@ volumes:
 {{- end }}
 {{- if .Values.postgres.enabled }}
 {{- $database := (include "uniffy.postgres.server" . | fromYaml).database }}
-{{- $users := list (dict "name" "uniffy_owner" "passwordKey" "POSTGRES_MIGRATION_PASSWORD") }}
+{{- $users := list (dict "name" "uniffy_owner" "passwordKey" "UNIFFY_POSTGRES_MIGRATION_PASSWORD") }}
 {{- range (include "uniffy.access" . | fromYaml).processes }}
 {{- if has "postgres" .stores }}
-{{- $users = append $users (dict "name" (printf "uniffy_%s" (lower .suffix)) "passwordKey" (printf "POSTGRES_PASSWORD_%s" .suffix)) }}
+{{- $users = append $users (dict "name" (printf "uniffy_%s" (lower .suffix)) "passwordKey" (printf "UNIFFY_POSTGRES_PASSWORD_%s" .suffix)) }}
 {{- end }}
 {{- end }}
 {{- $names := list }}

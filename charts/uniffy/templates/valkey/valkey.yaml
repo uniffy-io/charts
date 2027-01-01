@@ -94,11 +94,11 @@ volumes:
 {{- range $process, $row := (include "uniffy.access" . | fromYaml).processes }}
 {{- if has "valkey" $row.stores }}
 {{- $user := printf "uniffy-%s" $process }}
-{{- $users = append $users (dict "name" $user "rules" ($.Files.Get (printf "files/valkey/%s.rules" $user)) "secret" (include "uniffy.valkey.secret" $) "passwordKey" (printf "VALKEY_PASSWORD_%s" $row.suffix)) }}
+{{- $users = append $users (dict "name" $user "rules" ($.Files.Get (printf "files/valkey/%s.rules" $user)) "secret" (include "uniffy.valkey.secret" $) "passwordKey" (printf "UNIFFY_VALKEY_PASSWORD_%s" $row.suffix)) }}
 {{- end }}
 {{- end }}
 {{- if include "uniffy.livekit.enabled" . }}
-{{- $users = append $users (dict "name" "livekit" "rules" (.Files.Get "files/valkey/livekit.rules") "secret" (include "uniffy.livekit.secret" .) "passwordKey" "LIVEKIT_VALKEY_PASSWORD") }}
+{{- $users = append $users (dict "name" "livekit" "rules" (.Files.Get "files/valkey/livekit.rules") "secret" (include "uniffy.livekit.secret" .) "passwordKey" "UNIFFY_LIVEKIT_VALKEY_PASSWORD") }}
 {{- end }}
 {{- range .Values.valkey.extraUsers }}
 {{- $users = append $users (merge (dict "secret" $.Values.existingSecret) .) }}

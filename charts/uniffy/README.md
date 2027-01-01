@@ -42,9 +42,9 @@ The [installation guide](https://uniffy.io/docs/deployment/install-kubernetes/) 
        url: http://meilisearch.data.svc:7700
 
    config:
-     ALLOW_PUBLIC_REGISTRATION: "false"
-     ALLOW_ORG_CREATION: "operators_only"
-     TRUSTED_PROXY_HOPS: "1"
+     UNIFFY_ALLOW_PUBLIC_REGISTRATION: "false"
+     UNIFFY_ALLOW_ORG_CREATION: "operators_only"
+     UNIFFY_TRUSTED_PROXY_HOPS: "1"
 
    networkPolicy:
      gateway:
@@ -66,8 +66,8 @@ The chart can run every data store. This suits tests, labs and small teams, up t
 ```bash
 kubectl create namespace uniffy
 kubectl -n uniffy create secret generic uniffy-secret \
-  --from-literal=APP_MASTER_KEY="$(openssl rand -base64 32)" \
-  --from-literal=JWT_SECRET_KEY="$(openssl rand -hex 32)"
+  --from-literal=UNIFFY_MASTER_KEY="$(openssl rand -base64 32)" \
+  --from-literal=UNIFFY_JWT_SECRET_KEY="$(openssl rand -hex 32)"
 ```
 
 ```yaml
@@ -82,9 +82,9 @@ search: { enabled: true }
 calls: { enabled: true }
 
 config:
-  ALLOW_PUBLIC_REGISTRATION: "false"
-  ALLOW_ORG_CREATION: "operators_only"
-  TRUSTED_PROXY_HOPS: "1"
+  UNIFFY_ALLOW_PUBLIC_REGISTRATION: "false"
+  UNIFFY_ALLOW_ORG_CREATION: "operators_only"
+  UNIFFY_TRUSTED_PROXY_HOPS: "1"
 ```
 
 The chart generates all other passwords. Each store is one pod with one volume, without a second copy and without backups. Read [Backups](#backups) before you keep data there that you need.
@@ -146,7 +146,7 @@ kubectl -n uniffy exec -it uniffy-postgres-0 -c postgres -- psql uniffy
 
 ### Backups
 
-The chart creates no backups. Save the database, the files and `APP_MASTER_KEY`, and store them outside the cluster:
+The chart creates no backups. Save the database, the files and `UNIFFY_MASTER_KEY`, and store them outside the cluster:
 
 ```bash
 kubectl -n uniffy exec uniffy-postgres-0 -c postgres -- \
@@ -194,7 +194,7 @@ Instead of a hostname you can set a fixed IPv4 address in `calls.media.externalI
 
 - **Valkey.** Set `valkey.enabled: false` and `valkey.external`. Version 9.1 or later is required for separate logins. [files/valkey](files/valkey) contains the users.
 - **LiveKit.** Set `livekit.enabled: false` and `livekit.external`.
-- **Single logins.** Set `credentials: shared` under `external` for a store that offers only one login. Use the Secret key without the process name, for example `POSTGRES_PASSWORD`. All processes then have the same access to this store.
+- **Single logins.** Set `credentials: shared` under `external` for a store that offers only one login. Use the Secret key without the process name, for example `UNIFFY_POSTGRES_PASSWORD`. All processes then have the same access to this store.
 
 ### Replicas and resources
 
@@ -206,32 +206,32 @@ Create `uniffy-secret` in the namespace of the release. Use only letters and dig
 
 | Key | Required |
 |---|---|
-| `APP_MASTER_KEY` | Always. Create it with `openssl rand -base64 32` |
-| `JWT_SECRET_KEY` | Always. Create it with `openssl rand -hex 32` |
-| `POSTGRES_MIGRATION_PASSWORD`, `POSTGRES_PASSWORD_API`, `POSTGRES_PASSWORD_CORE`, `POSTGRES_PASSWORD_EGRESS` | With your own PostgreSQL |
-| `S3_ACCESS_KEY_*` and `S3_SECRET_KEY_*` for `API`, `CORE`, `EGRESS`, `MEDIA`, `MIGRATE` | With your own object storage |
-| `MEILISEARCH_API_KEY`, `MEILISEARCH_MASTER_KEY` | With your own Meilisearch |
-| `INITIAL_ADMIN_PASSWORD`, `INITIAL_PLATFORM_ADMIN_PASSWORD` | To create the first accounts without the setup page |
-| `SMTP_PASSWORD` | With `config.SMTP_USERNAME` |
-| `TURN_SHARED_SECRET` | With `calls.turn.urls` |
-| `LIVEKIT_API_SECRET` | With your own LiveKit |
-| `VALKEY_PASSWORD_API`, `VALKEY_PASSWORD_CORE`, `VALKEY_PASSWORD_EGRESS`, `VALKEY_PASSWORD_MEDIA` | With your own Valkey |
-| `LIVEKIT_VALKEY_PASSWORD` | With calls and your own Valkey |
-| `GOOGLE_CALENDAR_CLIENT_SECRET`, `MICROSOFT_CALENDAR_CLIENT_SECRET` | With the client ID under `config` |
-| `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` | With `config.BILLING_PROVIDER: stripe` |
+| `UNIFFY_MASTER_KEY` | Always. Create it with `openssl rand -base64 32` |
+| `UNIFFY_JWT_SECRET_KEY` | Always. Create it with `openssl rand -hex 32` |
+| `UNIFFY_POSTGRES_MIGRATION_PASSWORD`, `UNIFFY_POSTGRES_PASSWORD_API`, `UNIFFY_POSTGRES_PASSWORD_CORE`, `UNIFFY_POSTGRES_PASSWORD_EGRESS` | With your own PostgreSQL |
+| `UNIFFY_S3_ACCESS_KEY_*` and `UNIFFY_S3_SECRET_KEY_*` for `API`, `CORE`, `EGRESS`, `MEDIA`, `MIGRATE` | With your own object storage |
+| `UNIFFY_MEILISEARCH_API_KEY`, `UNIFFY_MEILISEARCH_MASTER_KEY` | With your own Meilisearch |
+| `UNIFFY_INITIAL_ADMIN_PASSWORD`, `UNIFFY_INITIAL_PLATFORM_ADMIN_PASSWORD` | To create the first accounts without the setup page |
+| `UNIFFY_SMTP_PASSWORD` | With `config.UNIFFY_SMTP_USERNAME` |
+| `UNIFFY_TURN_SHARED_SECRET` | With `calls.turn.urls` |
+| `UNIFFY_LIVEKIT_API_SECRET` | With your own LiveKit |
+| `UNIFFY_VALKEY_PASSWORD_API`, `UNIFFY_VALKEY_PASSWORD_CORE`, `UNIFFY_VALKEY_PASSWORD_EGRESS`, `UNIFFY_VALKEY_PASSWORD_MEDIA` | With your own Valkey |
+| `UNIFFY_LIVEKIT_VALKEY_PASSWORD` | With calls and your own Valkey |
+| `UNIFFY_GOOGLE_CALENDAR_CLIENT_SECRET`, `UNIFFY_MICROSOFT_CALENDAR_CLIENT_SECRET` | With the client ID under `config` |
+| `UNIFFY_STRIPE_API_KEY`, `UNIFFY_STRIPE_WEBHOOK_SECRET` | With `config.UNIFFY_BILLING_PROVIDER: stripe` |
 
 > [!CAUTION]
-> Back up `APP_MASTER_KEY` outside the cluster. Stored secrets cannot be decrypted without it.
+> Back up `UNIFFY_MASTER_KEY` outside the cluster. Stored secrets cannot be decrypted without it.
 
 ### Generated secrets
 
 The chart generates the passwords that only its own pods use, and keeps them across upgrades:
 
-- `uniffy-valkey` contains `VALKEY_PASSWORD_API`, `VALKEY_PASSWORD_CORE`, `VALKEY_PASSWORD_EGRESS` and `VALKEY_PASSWORD_MEDIA`.
-- `uniffy-livekit` contains `LIVEKIT_API_SECRET` and `LIVEKIT_VALKEY_PASSWORD`. It exists only with calls.
-- `uniffy-postgres` contains `POSTGRES_MIGRATION_PASSWORD`, `POSTGRES_PASSWORD_API`, `POSTGRES_PASSWORD_CORE` and `POSTGRES_PASSWORD_EGRESS`. It exists only with `postgres.enabled`.
-- `uniffy-storage` contains `S3_SECRET_KEY_API`, `S3_SECRET_KEY_CORE`, `S3_SECRET_KEY_EGRESS`, `S3_SECRET_KEY_MEDIA` and `S3_SECRET_KEY_MIGRATE`. It exists only with `storage.enabled`.
-- `uniffy-search` contains `MEILISEARCH_MASTER_KEY` and `MEILISEARCH_API_KEY`. It exists only with `search.enabled`.
+- `uniffy-valkey` contains `UNIFFY_VALKEY_PASSWORD_API`, `UNIFFY_VALKEY_PASSWORD_CORE`, `UNIFFY_VALKEY_PASSWORD_EGRESS` and `UNIFFY_VALKEY_PASSWORD_MEDIA`.
+- `uniffy-livekit` contains `UNIFFY_LIVEKIT_API_SECRET` and `UNIFFY_LIVEKIT_VALKEY_PASSWORD`. It exists only with calls.
+- `uniffy-postgres` contains `UNIFFY_POSTGRES_MIGRATION_PASSWORD`, `UNIFFY_POSTGRES_PASSWORD_API`, `UNIFFY_POSTGRES_PASSWORD_CORE` and `UNIFFY_POSTGRES_PASSWORD_EGRESS`. It exists only with `postgres.enabled`.
+- `uniffy-storage` contains `UNIFFY_S3_SECRET_KEY_API`, `UNIFFY_S3_SECRET_KEY_CORE`, `UNIFFY_S3_SECRET_KEY_EGRESS`, `UNIFFY_S3_SECRET_KEY_MEDIA` and `UNIFFY_S3_SECRET_KEY_MIGRATE`. It exists only with `storage.enabled`.
+- `uniffy-search` contains `UNIFFY_MEILISEARCH_MASTER_KEY` and `UNIFFY_MEILISEARCH_API_KEY`. It exists only with `search.enabled`.
 
 To create new passwords, delete the Secret and run `helm upgrade` again.
 
@@ -240,7 +240,7 @@ Argo CD renders the chart without access to the cluster and would generate new p
 Meilisearch derives the key for the app from the master key. Calculate it with this command:
 
 ```bash
-printf %s 6b1f5c1e-7f0a-4d5c-9a53-0c6f3b8f2a11 | openssl dgst -sha256 -hmac "$MEILISEARCH_MASTER_KEY"
+printf %s 6b1f5c1e-7f0a-4d5c-9a53-0c6f3b8f2a11 | openssl dgst -sha256 -hmac "$UNIFFY_MEILISEARCH_MASTER_KEY"
 ```
 
 ### Change a password
@@ -279,7 +279,7 @@ An empty list of peers allows every address on that port. Set the peers under `n
 - Use the port of the pod, not of the Service. Set `port` if the two differ.
 - Object storage with a public address has no fixed peers. The media worker can then connect to every address on port 443.
 - If each node runs a DNS cache, set `networkPolicy.dns.peers` to its address.
-- The egress worker connects to private networks only if you list them in `config.OUTBOUND_ALLOWED_PRIVATE_NETWORKS`.
+- The egress worker connects to private networks only if you list them in `config.UNIFFY_OUTBOUND_ALLOWED_PRIVATE_NETWORKS`.
 
 ### Operator API
 

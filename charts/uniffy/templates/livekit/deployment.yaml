@@ -90,13 +90,13 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 3
           env:
-            - name: LIVEKIT_API_SECRET
+            - name: UNIFFY_LIVEKIT_API_SECRET
               valueFrom:
                 secretKeyRef:
                   name: {{ include "uniffy.livekit.secret" . }}
-                  key: LIVEKIT_API_SECRET
+                  key: UNIFFY_LIVEKIT_API_SECRET
             - name: LIVEKIT_KEYS
-              value: "{{ include "uniffy.livekit.apiKey" . }}: $(LIVEKIT_API_SECRET)"
+              value: "{{ include "uniffy.livekit.apiKey" . }}: $(UNIFFY_LIVEKIT_API_SECRET)"
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef: {{- include "uniffy.livekit.valkeyPassword" . | nindent 18 }}

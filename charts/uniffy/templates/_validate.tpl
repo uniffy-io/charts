@@ -45,6 +45,9 @@
 {{- if has $name $access.secretKeys }}{{ fail (printf "%s.%s is a credential. Put it in the Secret %s." $where $name $v.existingSecret) }}{{ end -}}
 {{- end -}}
 {{- end -}}
+{{- range $name, $_ := $v.config -}}
+{{- if not (or (hasPrefix "UNIFFY_" $name) (has (upper $name) $access.libraryNames)) }}{{ fail (printf "config.%s is no setting of Uniffy. Their names start with UNIFFY_. Put variables of other software under env of a workload." $name) }}{{ end -}}
+{{- end -}}
 {{- range $source := $v.configSecrets -}}
 {{- range $source.keys -}}
 {{- if or (has . $access.chartOwned) (has . $access.secretKeys) }}{{ fail (printf "configSecrets: %s is already handled by the chart. Put credentials in the Secret %s." . $v.existingSecret) }}{{ end -}}

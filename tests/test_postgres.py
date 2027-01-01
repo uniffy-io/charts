@@ -9,10 +9,10 @@ from pod import Pod
 
 DEFINITION = render("lab")
 USERS = {
-    "uniffy_owner": "POSTGRES_MIGRATION_PASSWORD",
-    "uniffy_api": "POSTGRES_PASSWORD_API",
-    "uniffy_core": "POSTGRES_PASSWORD_CORE",
-    "uniffy_egress": "POSTGRES_PASSWORD_EGRESS",
+    "uniffy_owner": "UNIFFY_POSTGRES_MIGRATION_PASSWORD",
+    "uniffy_api": "UNIFFY_POSTGRES_PASSWORD_API",
+    "uniffy_core": "UNIFFY_POSTGRES_PASSWORD_CORE",
+    "uniffy_egress": "UNIFFY_POSTGRES_PASSWORD_EGRESS",
 }
 
 

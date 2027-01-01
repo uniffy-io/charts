@@ -48,7 +48,7 @@ spec:
     spec:
       serviceAccountName: {{ $name }}
       automountServiceAccountToken: false
-      # Service variables of the cluster would overwrite settings such as VALKEY_PORT.
+      # Service variables of the cluster would overwrite settings such as UNIFFY_VALKEY_PORT.
       enableServiceLinks: false
       terminationGracePeriodSeconds: {{ default .grace $workload.terminationGracePeriodSeconds }}
       securityContext: {{- include "uniffy.podSecurity" (dict "uid" .uid "gid" .uid) | nindent 8 }}
@@ -64,7 +64,7 @@ spec:
         - name: wait-for-schema
           image: {{ include "uniffy.appImage" (dict "root" $root "image" .image) }}
           imagePullPolicy: {{ $root.Values.image.pullPolicy }}
-          args: [python, -m, uniffy, --check-schema, --wait, {{ $root.Values.migrate.waitSeconds | quote }}]
+          args: [python, -m, uniffy, check-schema, --wait, {{ $root.Values.migrate.waitSeconds | quote }}]
           securityContext: {{- include "uniffy.containerSecurity" . | nindent 12 }}
           resources:
             requests: { cpu: 50m, memory: 128Mi }

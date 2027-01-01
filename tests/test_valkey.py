@@ -56,16 +56,16 @@ class ValkeyUsers(unittest.TestCase):
         for process in ("api", "core", "egress"):
             self.check(
                 f"uniffy-{process}",
-                f"VALKEY_PASSWORD_{process.upper()}",
+                f"UNIFFY_VALKEY_PASSWORD_{process.upper()}",
                 ["set a 1", "info server", "config get maxmemory-policy", "publish realtime:doc:x 1", "xadd s * a 1", "dbsize"],
                 ["keys *", "flushall", "config set maxmemory 1", "acl list", "shutdown"],
             )
-            self.assertIn("NOPERM", self.server.ask(f"uniffy-{process}", self.server.passwords[f"VALKEY_PASSWORD_{process.upper()}"], "get", "a", database=1))
+            self.assertIn("NOPERM", self.server.ask(f"uniffy-{process}", self.server.passwords[f"UNIFFY_VALKEY_PASSWORD_{process.upper()}"], "get", "a", database=1))
 
     def test_media_reaches_only_its_queue(self) -> None:
         self.check(
             "uniffy-media",
-            "VALKEY_PASSWORD_MEDIA",
+            "UNIFFY_VALKEY_PASSWORD_MEDIA",
             [
                 "zadd uniffy:queue:media 1 media:1",
                 "zrangebyscore uniffy:queue:media -inf +inf",
@@ -91,10 +91,10 @@ class ValkeyUsers(unittest.TestCase):
         )
 
     def test_livekit_and_the_app_do_not_meet(self) -> None:
-        self.server.ask("uniffy-api", self.server.passwords["VALKEY_PASSWORD_API"], "set", "secret", "1")
+        self.server.ask("uniffy-api", self.server.passwords["UNIFFY_VALKEY_PASSWORD_API"], "set", "secret", "1")
         self.check(
             "livekit",
-            "LIVEKIT_VALKEY_PASSWORD",
+            "UNIFFY_LIVEKIT_VALKEY_PASSWORD",
             [
                 "hset rooms a 1",
                 "set room_lock:a 1 nx",
@@ -124,13 +124,13 @@ class ValkeyUsers(unittest.TestCase):
         for process in ("api", "core", "egress"):
             self.check(
                 f"uniffy-{process}",
-                f"VALKEY_PASSWORD_{process.upper()}",
+                f"UNIFFY_VALKEY_PASSWORD_{process.upper()}",
                 ["publish notifications:x 1", "psubscribe org_deks:invalidate:*"],
                 ["publish Room|DeleteRoom|a|REQ 1", "subscribe Room|DeleteRoom|a|REQ", "psubscribe *", "psubscribe *|*", "select 1"],
             )
 
     def test_extra_user(self) -> None:
-        self.check("exporter", "VALKEY_PASSWORD_EXPORTER", ["info", "acl log"], ["get a", "acl list"])
+        self.check("exporter", "UNIFFY_VALKEY_PASSWORD_EXPORTER", ["info", "acl log"], ["get a", "acl list"])
 
 
 if __name__ == "__main__":

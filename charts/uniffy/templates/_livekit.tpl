@@ -123,5 +123,5 @@ Ports for audio and video, as a list of name, protocol, port and target.
 {{- define "uniffy.livekit.valkeyPassword" -}}
 {{- $shared := and (not .Values.valkey.enabled) (eq .Values.valkey.external.credentials "shared") -}}
 name: {{ ternary (include "uniffy.livekit.secret" .) .Values.existingSecret .Values.valkey.enabled }}
-key: {{ ternary "VALKEY_PASSWORD" "LIVEKIT_VALKEY_PASSWORD" $shared }}
+key: {{ ternary "UNIFFY_VALKEY_PASSWORD" "UNIFFY_LIVEKIT_VALKEY_PASSWORD" $shared }}
 {{- end }}

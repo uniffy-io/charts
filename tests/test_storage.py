@@ -35,10 +35,10 @@ class Server(Pod):
         self.new_passwords()
 
     def new_passwords(self) -> None:
-        self.secrets = {f"S3_SECRET_KEY_{process.upper()}": uuid.uuid4().hex for process in PROCESSES}
+        self.secrets = {f"UNIFFY_S3_SECRET_KEY_{process.upper()}": uuid.uuid4().hex for process in PROCESSES}
 
     def request(self, process: str, method: str, path: str, data: str = "", *options: str, password: str | None = None) -> tuple[int, str]:
-        login = f"uniffy-{process}:{password or self.secrets.get(f'S3_SECRET_KEY_{process.upper()}')}"
+        login = f"uniffy-{process}:{password or self.secrets.get(f'UNIFFY_S3_SECRET_KEY_{process.upper()}')}"
         digest = base64.b64encode(hashlib.md5(data.encode()).digest()).decode()
         result = self.run(
             "curl", "-s", "-m", "10", "-X", method, "--aws-sigv4", "aws:amz:us-east-1:s3", "-u", login, "-H", "x-amz-content-sha256: UNSIGNED-PAYLOAD",
@@ -95,7 +95,7 @@ class StorageRights(unittest.TestCase):
 
     def test_nobody_enters_without_a_login(self) -> None:
         self.assertEqual(self.server.run("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:9000/uniffy-files/org/kept").stdout, "403")
-        self.assertEqual(self.server.file("api", "GET", "org/kept", password=self.server.secrets["S3_SECRET_KEY_CORE"]), 403)
+        self.assertEqual(self.server.file("api", "GET", "org/kept", password=self.server.secrets["UNIFFY_S3_SECRET_KEY_CORE"]), 403)
         self.assertEqual(self.server.file("root", "GET", "org/kept", password="rustfsadmin"), 403)
 
     def test_the_log_shows_no_password(self) -> None:
@@ -119,7 +119,7 @@ class StorageVolume(unittest.TestCase):
         self.assertNotEqual(server.run("cat", "/run/rustfs/password").stdout, root)
         for process in ("api", "core", "egress", "media"):
             self.assertEqual(server.file(process, "GET", "org/kept"), 200)
-            self.assertEqual(server.file(process, "GET", "org/kept", password=old[f"S3_SECRET_KEY_{process.upper()}"]), 403)
+            self.assertEqual(server.file(process, "GET", "org/kept", password=old[f"UNIFFY_S3_SECRET_KEY_{process.upper()}"]), 403)
         server.kill()
         server.start()
         self.assertEqual(server.request("api", "GET", "uniffy-files/org/kept"), (200, "content"))

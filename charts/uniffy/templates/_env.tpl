@@ -9,10 +9,10 @@ always: true
 bootstrap: true
 calls: {{ .Values.calls.enabled }}
 turn: {{ and .Values.calls.enabled (gt (len .Values.calls.turn.urls) 0) }}
-mail: {{ ne (default "" $config.SMTP_USERNAME) "" }}
-billing: {{ eq (default "" $config.BILLING_PROVIDER) "stripe" }}
-googleCalendar: {{ ne (default "" $config.GOOGLE_CALENDAR_CLIENT_ID) "" }}
-microsoftCalendar: {{ ne (default "" $config.MICROSOFT_CALENDAR_CLIENT_ID) "" }}
+mail: {{ ne (default "" $config.UNIFFY_SMTP_USERNAME) "" }}
+billing: {{ eq (default "" $config.UNIFFY_BILLING_PROVIDER) "stripe" }}
+googleCalendar: {{ ne (default "" $config.UNIFFY_GOOGLE_CALENDAR_CLIENT_ID) "" }}
+microsoftCalendar: {{ ne (default "" $config.UNIFFY_MICROSOFT_CALENDAR_CLIENT_ID) "" }}
 {{- end }}
 
 {{/*
@@ -60,7 +60,7 @@ tls: { mode: disable, caSecret: { name: "", key: "" } }
 
 {{- define "uniffy.env.postgresServer" -}}
 {{- $pg := include "uniffy.postgres.server" .root | fromYaml -}}
-{{- $values := dict "POSTGRES_HOST" $pg.host "POSTGRES_PORT" $pg.port "POSTGRES_DB" $pg.database "PGSSLMODE" $pg.tls.mode -}}
+{{- $values := dict "UNIFFY_POSTGRES_HOST" $pg.host "UNIFFY_POSTGRES_PORT" $pg.port "UNIFFY_POSTGRES_DATABASE" $pg.database "PGSSLMODE" $pg.tls.mode -}}
 {{- if hasPrefix "verify-" $pg.tls.mode -}}
 {{- $_ := set $values "PGSSLROOTCERT" (ternary "/etc/uniffy/ca/postgres/ca.crt" "/etc/ssl/certs/ca-certificates.crt" (ne $pg.tls.caSecret.name "")) -}}
 {{- end -}}
@@ -71,33 +71,33 @@ tls: { mode: disable, caSecret: { name: "", key: "" } }
 {{- $pg := include "uniffy.postgres.server" .root | fromYaml -}}
 {{- include "uniffy.env.postgresServer" . -}}
 {{- $user := ternary (printf "uniffy_%s" (lower .suffix)) $pg.username (eq $pg.credentials "separate") -}}
-{{- include "uniffy.env.plain" (dict "env" .env "values" (dict "POSTGRES_USER" $user)) -}}
-{{- include "uniffy.env.credential" (dict "root" .root "env" .env "suffix" .suffix "credentials" $pg.credentials "name" "POSTGRES_PASSWORD" "secret" (include "uniffy.postgres.secret" .root)) -}}
+{{- include "uniffy.env.plain" (dict "env" .env "values" (dict "UNIFFY_POSTGRES_USER" $user)) -}}
+{{- include "uniffy.env.credential" (dict "root" .root "env" .env "suffix" .suffix "credentials" $pg.credentials "name" "UNIFFY_POSTGRES_PASSWORD" "secret" (include "uniffy.postgres.secret" .root)) -}}
 {{- end }}
 
 {{- define "uniffy.env.postgresOwner" -}}
 {{- $pg := include "uniffy.postgres.server" .root | fromYaml -}}
 {{- $separate := eq $pg.credentials "separate" -}}
 {{- include "uniffy.env.postgresServer" . -}}
-{{- include "uniffy.env.plain" (dict "env" .env "values" (dict "POSTGRES_MIGRATION_USER" (ternary "uniffy_owner" $pg.username $separate))) -}}
-{{- include "uniffy.env.secret" (dict "root" .root "env" .env "name" "POSTGRES_MIGRATION_PASSWORD" "key" (ternary "POSTGRES_MIGRATION_PASSWORD" "POSTGRES_PASSWORD" $separate) "secret" (include "uniffy.postgres.secret" .root)) -}}
+{{- include "uniffy.env.plain" (dict "env" .env "values" (dict "UNIFFY_POSTGRES_MIGRATION_USER" (ternary "uniffy_owner" $pg.username $separate))) -}}
+{{- include "uniffy.env.secret" (dict "root" .root "env" .env "name" "UNIFFY_POSTGRES_MIGRATION_PASSWORD" "key" (ternary "UNIFFY_POSTGRES_MIGRATION_PASSWORD" "UNIFFY_POSTGRES_PASSWORD" $separate) "secret" (include "uniffy.postgres.secret" .root)) -}}
 {{- end }}
 
 {{- define "uniffy.env.valkey" -}}
 {{- $valkey := .root.Values.valkey -}}
 {{- $external := $valkey.external -}}
 {{- $credentials := ternary "separate" $external.credentials $valkey.enabled -}}
-{{- $values := dict "VALKEY_HOST" (printf "%s-valkey" (include "uniffy.fullname" .root)) "VALKEY_PORT" 6379 "VALKEY_DATABASE" 0 -}}
+{{- $values := dict "UNIFFY_VALKEY_HOST" (printf "%s-valkey" (include "uniffy.fullname" .root)) "UNIFFY_VALKEY_PORT" 6379 "UNIFFY_VALKEY_DATABASE" 0 -}}
 {{- if not $valkey.enabled -}}
-{{- $values = dict "VALKEY_HOST" $external.host "VALKEY_PORT" $external.port "VALKEY_DATABASE" $external.database -}}
+{{- $values = dict "UNIFFY_VALKEY_HOST" $external.host "UNIFFY_VALKEY_PORT" $external.port "UNIFFY_VALKEY_DATABASE" $external.database -}}
 {{- end -}}
 {{- if eq $credentials "separate" -}}
-{{- $_ := set $values "VALKEY_USERNAME" (printf "uniffy-%s" (lower .suffix)) -}}
+{{- $_ := set $values "UNIFFY_VALKEY_USERNAME" (printf "uniffy-%s" (lower .suffix)) -}}
 {{- else if $external.username -}}
-{{- $_ := set $values "VALKEY_USERNAME" $external.username -}}
+{{- $_ := set $values "UNIFFY_VALKEY_USERNAME" $external.username -}}
 {{- end -}}
 {{- include "uniffy.env.plain" (dict "env" .env "values" $values) -}}
-{{- include "uniffy.env.credential" (dict "root" .root "env" .env "suffix" .suffix "credentials" $credentials "name" "VALKEY_PASSWORD" "secret" (include "uniffy.valkey.secret" .root)) -}}
+{{- include "uniffy.env.credential" (dict "root" .root "env" .env "suffix" .suffix "credentials" $credentials "name" "UNIFFY_VALKEY_PASSWORD" "secret" (include "uniffy.valkey.secret" .root)) -}}
 {{- end }}
 
 {{/* The object storage that every process uses: the pod of this chart or your own. */}}
@@ -125,30 +125,30 @@ indexName: uniffy
 
 {{- define "uniffy.env.storage" -}}
 {{- $s3 := include "uniffy.storage.server" .root | fromYaml -}}
-{{- $values := dict "S3_ENDPOINT_URL" $s3.endpoint "S3_REGION" $s3.region "S3_BUCKET_NAME" $s3.bucket "S3_USE_SSL" (hasPrefix "https://" $s3.endpoint) -}}
+{{- $values := dict "UNIFFY_S3_ENDPOINT_URL" $s3.endpoint "UNIFFY_S3_REGION" $s3.region "UNIFFY_S3_BUCKET_NAME" $s3.bucket "UNIFFY_S3_USE_SSL" (hasPrefix "https://" $s3.endpoint) -}}
 {{- if $s3.tls.caSecret.name }}{{ $_ := set $values "AWS_CA_BUNDLE" "/etc/uniffy/ca/storage/ca.crt" }}{{ end -}}
 {{- include "uniffy.env.plain" (dict "env" .env "values" $values) -}}
-{{- include "uniffy.env.credential" (dict "root" .root "env" .env "suffix" .suffix "credentials" $s3.credentials "name" "S3_SECRET_KEY" "secret" (include "uniffy.storage.secret" .root)) -}}
+{{- include "uniffy.env.credential" (dict "root" .root "env" .env "suffix" .suffix "credentials" $s3.credentials "name" "UNIFFY_S3_SECRET_KEY" "secret" (include "uniffy.storage.secret" .root)) -}}
 {{- if .root.Values.storage.enabled -}}
-{{- include "uniffy.env.plain" (dict "env" .env "values" (dict "S3_ACCESS_KEY" (printf "uniffy-%s" (lower .suffix)))) -}}
+{{- include "uniffy.env.plain" (dict "env" .env "values" (dict "UNIFFY_S3_ACCESS_KEY" (printf "uniffy-%s" (lower .suffix)))) -}}
 {{- else -}}
-{{- include "uniffy.env.credential" (dict "root" .root "env" .env "suffix" .suffix "credentials" $s3.credentials "name" "S3_ACCESS_KEY") -}}
+{{- include "uniffy.env.credential" (dict "root" .root "env" .env "suffix" .suffix "credentials" $s3.credentials "name" "UNIFFY_S3_ACCESS_KEY") -}}
 {{- end -}}
 {{- end }}
 
 {{- define "uniffy.env.searchServer" -}}
 {{- $search := include "uniffy.search.server" .root | fromYaml -}}
-{{- include "uniffy.env.plain" (dict "env" .env "values" (dict "MEILISEARCH_URL" $search.url "MEILISEARCH_INDEX_NAME" $search.indexName)) -}}
+{{- include "uniffy.env.plain" (dict "env" .env "values" (dict "UNIFFY_MEILISEARCH_URL" $search.url "UNIFFY_MEILISEARCH_INDEX_NAME" $search.indexName)) -}}
 {{- end }}
 
 {{- define "uniffy.env.search" -}}
 {{- include "uniffy.env.searchServer" . -}}
-{{- include "uniffy.env.secret" (dict "root" .root "env" .env "name" "MEILISEARCH_API_KEY" "secret" (include "uniffy.search.secret" .root)) -}}
+{{- include "uniffy.env.secret" (dict "root" .root "env" .env "name" "UNIFFY_MEILISEARCH_API_KEY" "secret" (include "uniffy.search.secret" .root)) -}}
 {{- end }}
 
 {{- define "uniffy.env.searchAdmin" -}}
 {{- include "uniffy.env.searchServer" . -}}
-{{- include "uniffy.env.secret" (dict "root" .root "env" .env "name" "MEILISEARCH_MASTER_KEY" "secret" (include "uniffy.search.secret" .root)) -}}
+{{- include "uniffy.env.secret" (dict "root" .root "env" .env "name" "UNIFFY_MEILISEARCH_MASTER_KEY" "secret" (include "uniffy.search.secret" .root)) -}}
 {{- end }}
 
 {{/* Everything one process gets: .process is a row of process-access.yaml. */}}
@@ -164,22 +164,22 @@ indexName: uniffy
 {{- range $feature, $names := $row.secrets -}}
 {{- if index $features $feature -}}
 {{- range $names -}}
-{{- $secret := ternary (include "uniffy.livekit.secret" $root) "" (eq . "LIVEKIT_API_SECRET") -}}
+{{- $secret := ternary (include "uniffy.livekit.secret" $root) "" (eq . "UNIFFY_LIVEKIT_API_SECRET") -}}
 {{- include "uniffy.env.secret" (dict "root" $root "env" $env "name" . "secret" $secret "optional" (eq $feature "bootstrap")) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
 {{- $url := include "uniffy.publicUrl" $root -}}
-{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "ENVIRONMENT" "production" "LOG_FORMAT" "json" "UNIFFY_BASE_URL" $url)) -}}
-{{- if and $root.Values.calls.enabled (has "LIVEKIT_API_SECRET" (default list (index $row.secrets "calls"))) -}}
-{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "LIVEKIT_HOST" (include "uniffy.livekit.url" $root) "LIVEKIT_API_KEY" (include "uniffy.livekit.apiKey" $root) "LIVEKIT_WS_URL" $root.Values.calls.publicUrl)) -}}
+{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "UNIFFY_ENVIRONMENT" "production" "UNIFFY_LOG_FORMAT" "json" "UNIFFY_BASE_URL" $url)) -}}
+{{- if and $root.Values.calls.enabled (has "UNIFFY_LIVEKIT_API_SECRET" (default list (index $row.secrets "calls"))) -}}
+{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "UNIFFY_LIVEKIT_URL" (include "uniffy.livekit.url" $root) "UNIFFY_LIVEKIT_API_KEY" (include "uniffy.livekit.apiKey" $root) "UNIFFY_LIVEKIT_PUBLIC_URL" $root.Values.calls.publicUrl)) -}}
 {{- end -}}
-{{- if and $root.Values.calls.enabled $root.Values.calls.turn.urls (has "TURN_SHARED_SECRET" (default list (index $row.secrets "turn"))) -}}
-{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "TURN_SERVER_URLS" (join "," $root.Values.calls.turn.urls))) -}}
+{{- if and $root.Values.calls.enabled $root.Values.calls.turn.urls (has "UNIFFY_TURN_SHARED_SECRET" (default list (index $row.secrets "turn"))) -}}
+{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "UNIFFY_TURN_URLS" (join "," $root.Values.calls.turn.urls))) -}}
 {{- end -}}
 {{- with include "uniffy.livekit.turnUrls" $root -}}
 {{- if hasKey $row.secrets "turn" -}}
-{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "LIVEKIT_TURN_URLS" .)) -}}
+{{- include "uniffy.env.plain" (dict "env" $env "values" (dict "UNIFFY_LIVEKIT_TURN_URLS" .)) -}}
 {{- end -}}
 {{- end -}}
 {{- include "uniffy.env.plain" (dict "env" $env "values" .workload.env) -}}
